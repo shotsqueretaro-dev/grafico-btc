@@ -197,7 +197,8 @@ function paintNy(s, P){ // líneas verticales punteadas a la hora de apertura y 
     const w = g.measureText(text).width; if (w+16 > room) return;
     const l = x+w+12 > P.w ? x-w-8 : x+8; g.fillStyle = look.bg; g.globalAlpha = .88; g.fillRect(l-4,y-14,w+8,19); g.globalAlpha = 1; g.fillStyle = nyColor(); g.fillText(text,l,y);
   };
-  for (const line of [true, false]) list.forEach((i, k) => { // primero las líneas y encima los textos const room = list[k+1] ? X(list[k+1].o)-X(i.o) : Infinity;
+  // primero las líneas y encima los textos
+  for (const line of [true, false]) list.forEach((i, k) => { const room = list[k+1] ? X(list[k+1].o)-X(i.o) : Infinity;
     mark(i.o, 'Abrió Nueva York '+clock(i.o), 20, room, line); mark(i.c, (now < i.c ? 'Cierra' : 'Cerró')+' Nueva York '+clock(i.c), 42, room, line) });
   g.restore();
 }
