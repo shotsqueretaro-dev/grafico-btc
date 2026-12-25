@@ -216,10 +216,10 @@ let color = store.get('color', COLORS[0]);
 const copy = x => JSON.parse(JSON.stringify(x));
 function commit(before){ past.push(before); if (past.length > 100) past.shift(); future = []; save() }
 // marca cuándo cambió o se borró cada dibujo, para unir los de varios dispositivos
-let marks = store.get('marks', {});
+let marks = store.get('marks', {}), tpls = store.get('tpls', []);
 function track(){
   const now = Date.now(), ids = new Set(); let ch = false;
-  for (const d of items){ ids.add(d.id); const j = JSON.stringify(d); if (marks[d.id]?.j !== j){ marks[d.id] = {j, mod:now}; ch = true } }
+  for (const d of [...items, ...tpls]){ ids.add(d.id); const j = JSON.stringify(d); if (marks[d.id]?.j !== j){ marks[d.id] = {j, mod:now}; ch = true } }
   for (const id in marks) if (!ids.has(id) && marks[id].j){ marks[id] = {j:null, mod:now}; ch = true }
   if (ch) store.set('marks', marks); return ch;
 }
@@ -243,6 +243,19 @@ function idxToTime(i){
 function scale(){ const x0 = ts.logicalToCoordinate(0), x1 = ts.logicalToCoordinate(1000); return x0 === null || x1 === null ? null : {x0, w:(x1-x0)/1000} }
 const px = p => { const s = scale(); return {x:s.x0+timeToIdx(p.t)*s.w, y:series.priceToCoordinate(p.p)} };
 const pt = (x, y) => { const s = scale(); return {t:idxToTime((x-s.x0)/s.w), p:series.coordinateToPrice(y)} };
+// Imán: busca el máximo, mínimo, apertura o cierre más cercano al dedo o al cursor
+let mag = store.get('iman', true), snapped = null, tplNow = null;
+const OHLC = [['high','Máximo'],['low','Mínimo'],['open','Apertura'],['close','Cierre']];
+function magnet(q, touch){
+  snapped = null; const p = pt(q.x, q.y); if (!mag) return p;
+  const s = scale(), R = touch ? 38 : 24, from = Math.max(0, Math.ceil((q.x-R-s.x0)/s.w)), to = Math.min(bars.length-1, Math.floor((q.x+R-s.x0)/s.w));
+  let best = R, out = p;
+  for (let i = from; i <= to; i++) for (const [k, l] of OHLC){
+    const x = s.x0+i*s.w, y = series.priceToCoordinate(bars[i][k]), d = Math.hypot(x-q.x, y-q.y);
+    if (y !== null && d < best){ best = d; out = {t:bars[i].t, p:bars[i][k]}; snapped = {...out, l} }
+  }
+  return out;
+}
 const plot = () => ({w:ts.width(), h:$('wrap').clientHeight-ts.height()});
 
 const cv = $('ov'), g = cv.getContext('2d');
@@ -258,28 +271,33 @@ function render(){
   const P = plot(); $('wrap').style.setProperty('--r', W-P.w+10+'px'); $('wrap').style.setProperty('--b', H-P.h+10+'px'); g.save(); g.beginPath(); g.rect(0,0,P.w,P.h); g.clip();
   paintNy(s, P);
   if (!hidden) for (const d of draft ? [...items, draft] : items) paint(d, P);
+  if (snapped && (tool || drag)){
+    const c = px(snapped), t = snapped.l+' '+money(snapped.p); g.font = '600 13px Inter,system-ui,sans-serif'; const w = g.measureText(t).width;
+    g.strokeStyle = ink(); g.lineWidth = 2; g.beginPath(); g.arc(c.x,c.y,9,0,7); g.stroke();
+    const x = Math.max(6, Math.min(c.x-w/2, P.w-w-6)), y = c.y < 60 ? c.y+34 : c.y-26; g.fillStyle = ink(); g.fillRect(x-6,y-14,w+12,20); g.fillStyle = look.bg; g.fillText(t,x,y);
+  }
   g.restore();
 }
 function paint(d, P){
   const a = px(d.a), b = d.b && px(d.b), on = d.id === sel; if (a.y === null || b && b.y === null) return;
-  const col = d.color === '#eef1f3' ? ink() : d.color; g.strokeStyle = g.fillStyle = col; g.lineWidth = on ? 2.5 : 1.75; g.font = '600 13px Inter,system-ui,sans-serif';
-  let lx, ly;
+  g.strokeStyle = g.fillStyle = d.color === '#eef1f3' ? ink() : d.color; g.lineWidth = on ? 2.5 : 1.75; g.font = '600 13px Inter,system-ui,sans-serif';
+  const pos = d.pos || 0, col = pos%3, row = Math.floor(pos/3); let lx, ly;
   if (d.type === 'zone'){
     const x = Math.min(a.x,b.x), y = Math.min(a.y,b.y), w = Math.abs(a.x-b.x), h = Math.abs(a.y-b.y);
     g.globalAlpha = .2; g.fillRect(x,y,w,h); g.globalAlpha = 1; g.lineWidth = on ? 2 : 1; g.strokeRect(x,y,w,h);
-    lx = Math.max(x,0)+7; ly = y+17;
+    const l = Math.max(x,0), e = Math.min(x+w,P.w); lx = [l+7,(l+e)/2,e-7][col]; ly = [y+17,y+h/2+5,y+h-7][row];
   } else if (d.type === 'line'){
     g.beginPath(); g.moveTo(a.x,a.y); g.lineTo(b.x,b.y); g.stroke();
-    const m = a.x < b.x ? a : b; lx = Math.max(m.x,0)+7; ly = m.y-9;
+    const [m,n] = a.x < b.x ? [a,b] : [b,a], l = Math.max(m.x,0), e = Math.min(n.x,P.w); lx = [l+7,(l+e)/2,e-7][col]; ly = m.y+(n.y-m.y)*(lx-m.x)/(n.x-m.x || 1)+(row === 2 ? 20 : -9);
   } else {
     g.beginPath(); g.moveTo(0,a.y); g.lineTo(P.w,a.y); g.stroke();
-    const t = money(d.a.p); g.fillText(t, P.w-g.measureText(t).width-8, a.y-6); lx = 8; ly = a.y-6;
+    const t = money(d.a.p); const w = g.measureText(t).width; g.fillText(t, P.w-w-8, a.y-6); lx = [8,P.w/2,row === 2 ? P.w-8 : P.w-w-20][col]; ly = row === 2 ? a.y+17 : a.y-6;
   }
-  if (d.name) g.fillText(d.name, lx, ly);
+  if (d.name){ g.textAlign = ['left','center','right'][col]; g.fillText(d.name, lx, ly); g.textAlign = 'left' }
   if (on) for (const h of handles(d)){ g.beginPath(); g.arc(h.x,h.y,5.5,0,7); g.fillStyle = look.bg; g.fill(); g.lineWidth = 2; g.stroke() }
 }
 function handles(d){
-  if (d.type === 'hline') return [];
+  if (d.type === 'hline' || d.lock) return [];
   const a = px(d.a), b = px(d.b), H = [{...a,tx:'a',py:'a'},{...b,tx:'b',py:'b'}];
   if (d.type === 'zone') H.push({x:a.x,y:b.y,tx:'a',py:'b'},{x:b.x,y:a.y,tx:'b',py:'a'});
   return H;
@@ -305,8 +323,9 @@ function hit(x, y, touch){
   }
   return null;
 }
+function grab(x, y, touch){ const h = hit(x, y, touch); if (h?.d.lock) h.soft = true; return h } // lo bloqueado se selecciona, no se mueve
 const freeze = f => chart.applyOptions({handleScroll:!f, handleScale:!f});
-function setTool(t){ if (t){ panel(false); lookPanel(false) } tool = t; draft = null; if (t){ sel = null; if (hidden) hidden = false } freeze(!!t); $('wrap').classList.toggle('draw', !!t); $('wrap').classList.remove('hit'); ui();
+function setTool(t, tpl = null){ tplNow = tpl; snapped = null; if (t){ panel(false); lookPanel(false) } tool = t; draft = null; if (t){ sel = null; if (hidden) hidden = false } freeze(!!t); $('wrap').classList.toggle('draw', !!t); $('wrap').classList.remove('hit'); ui();
   if (t) say(t === 'hline' ? 'Toca el precio donde quieres la línea' : t === 'zone' ? 'Arrastra de una esquina a la otra' : 'Arrastra del inicio al final de la línea') }
 const pos = e => { const r = $('wrap').getBoundingClientRect(); return {x:e.clientX-r.left, y:e.clientY-r.top} };
 const inPlot = q => { const P = plot(); return q.x >= 0 && q.y >= 0 && q.x < P.w && q.y < P.h };
@@ -315,35 +334,38 @@ function finish(){ const d = draft; setTool(''); $('msg').hidden = true; commit(
 let tap = null, active = null;
 $('wrap').addEventListener('pointerdown', e => {
   if (e.button || !bars.length || e.target.closest('#edit,.pn,#big') || active !== null && active !== e.pointerId) return;
-  const q = pos(e); if (!inPlot(q)) return; const p = pt(q.x,q.y); panel(false); lookPanel(false);
+  const q = pos(e); if (!inPlot(q)) return; panel(false); lookPanel(false);
   if (tool){
-    active = e.pointerId;
+    active = e.pointerId; const p = magnet(q, e.pointerType !== 'mouse');
     if (draft){ draft.b = p; draft.second = true }
-    else { draft = {id:Date.now().toString(36)+Math.random().toString(36).slice(2,6), type:tool, color, name:'', a:p}; if (tool !== 'hline') draft.b = {...p} }
+    else { draft = {id:Date.now().toString(36)+Math.random().toString(36).slice(2,6), type:tool, color:tplNow?.color || color, name:tplNow?.name || '', ...(tplNow?.pos ? {pos:tplNow.pos} : {}), a:p}; if (tool !== 'hline') draft.b = {...p} }
     tap = q; dirty = true; return;
   }
-  const h = hit(q.x,q.y,e.pointerType !== 'mouse');
+  const h = grab(q.x,q.y,e.pointerType !== 'mouse');
   tap = {...q, id:h ? h.d.id : null};
   if (h && !h.soft){ active = e.pointerId; freeze(true); sel = h.d.id; drag = {q, h:h.h, d0:copy(h.d), before:copy(items), moved:false}; ui() }
 }, true);
 addEventListener('pointermove', e => {
   if (!bars.length) return; const q = pos(e);
   if (active === e.pointerId || draft && active === null){
-    if (draft){ const p = pt(q.x,q.y); if (draft.b) draft.b = p; else draft.a = p; dirty = true; return }
+    const touch = e.pointerType !== 'mouse';
+    if (draft){ const p = magnet(q, touch); if (draft.b) draft.b = p; else draft.a = p; dirty = true; return }
     if (drag){
       if (!drag.moved && Math.hypot(q.x-drag.q.x,q.y-drag.q.y) < 4) return; drag.moved = true;
       const d = items.find(i => i.id === drag.d0.id), o = drag.d0;
-      if (drag.h){ const p = pt(q.x,q.y); d[drag.h.tx].t = p.t; d[drag.h.py].p = p.p }
+      if (drag.h){ const p = magnet(q, touch); d[drag.h.tx].t = p.t; d[drag.h.py].p = p.p }
+      else if (d.type === 'hline'){ const p = magnet(q, touch), c = px(o.a); d.a = snapped ? p : pt(c.x, c.y+q.y-drag.q.y) }
       else for (const k of ['a','b']) if (o[k]){ const c = px(o[k]); d[k] = pt(c.x+q.x-drag.q.x, c.y+q.y-drag.q.y) }
       dirty = true; return;
     }
   }
-  if (!tool && e.pointerType === 'mouse' && !e.buttons){ const h = inPlot(q) && e.target.closest('#chart') && hit(q.x,q.y); $('wrap').classList.toggle('hit', !!h && !h.soft) }
+  if (tool && e.pointerType === 'mouse' && inPlot(q)){ magnet(q, false); dirty = true }
+  if (!tool && e.pointerType === 'mouse' && !e.buttons){ const h = inPlot(q) && e.target.closest('#chart') && grab(q.x,q.y); $('wrap').classList.toggle('hit', !!h && !h.soft) }
 });
 function up(e){
   const q = pos(e);
   if (active === e.pointerId){
-    active = null;
+    active = null; snapped = null; dirty = true;
     if (e.type === 'pointercancel'){ if (drag){ items = drag.before; drag = null; freeze(false) } draft = null; dirty = true; return }
     if (draft){
       const far = Math.hypot(q.x-tap.x,q.y-tap.y) > 6;
@@ -358,6 +380,9 @@ addEventListener('pointerup', up); addEventListener('pointercancel', up);
 function paintTfs(){ for (const b of $('tfs').children) b.setAttribute('aria-pressed', b.dataset.tf === tf[0]) }
 $('tfs').innerHTML = TFS.map(t => `<button data-tf="${t[0]}">${t[1]}</button>`).join('');
 $('tfs').onclick = e => { const b = e.target.closest('button'); if (b && b.dataset.tf !== tf[0]){ if (draft) setTool(''); open(TFS.find(t => t[0] === b.dataset.tf)) } };
+let sub = '';
+function setSub(v){ sub = sub === v ? '' : v; $('e1').hidden = sub !== 'c'; $('e2').hidden = sub !== 't'; $('ec').setAttribute('aria-expanded', sub === 'c'); $('et').setAttribute('aria-expanded', sub === 't') }
+$('pos').innerHTML = Array.from({length:9}, (_, i) => `<button data-p="${i}" aria-label="${['Arriba','En medio','Abajo'][Math.floor(i/3)]} ${['izquierda','centro','derecha'][i%3]}"><i></i></button>`).join('');
 $('sws').innerHTML = COLORS.map((c,i) => `<button class="sw" data-c="${c}" aria-label="Color ${i+1}" style="--c:${c}"><i></i></button>`).join('');
 const tools = [...document.querySelectorAll('[data-tool]')];
 tools.forEach(b => b.onclick = () => setTool(b.dataset.tool));
@@ -367,7 +392,12 @@ function ui(){
   $('edit').inert = !$('panel').hidden; list();
   $('edit').hidden = !d || hidden;
   if (d){ if (document.activeElement !== $('name') || $('name').dataset.id !== d.id) $('name').value = d.name; $('name').dataset.id = d.id;
-    for (const s of $('sws').children) s.setAttribute('aria-pressed', s.dataset.c === d.color) }
+    for (const s of $('sws').children) s.setAttribute('aria-pressed', s.dataset.c === d.color);
+    $('ec').style.setProperty('--c', d.color); $('cx').value = d.color; $('del').disabled = !!d.lock;
+    $('ekp').setAttribute('d', d.lock ? 'M8 11V8a4 4 0 0 1 8 0v3' : 'M8 11V8a4 4 0 0 1 7.500-2'); $('ek').setAttribute('aria-pressed', !!d.lock); $('ek').title = d.lock ? 'Desbloquear' : 'Bloquear'; $('ek').setAttribute('aria-label', $('ek').title);
+    for (const b of $('pos').children){ b.hidden = d.type !== 'zone' && Math.floor(b.dataset.p/3) === 1; b.setAttribute('aria-pressed', +b.dataset.p === (d.pos || 0)) } }
+  else if (sub) setSub(sub);
+  $('mag').setAttribute('aria-pressed', mag);
   $('undo').disabled = !past.length; $('redo').disabled = !future.length; $('clear').disabled = !items.length;
   $('hide').textContent = hidden ? 'Mostrar' : 'Ocultar'; $('hide').setAttribute('aria-pressed', hidden);
 }
@@ -375,11 +405,17 @@ function ui(){
 const KIND = {zone:'Zona', line:'Línea', hline:'Horizontal'};
 function panel(on){ if ($('panel').hidden === !on) return; $('panel').hidden = !on; $('open').setAttribute('aria-expanded', on); $('open').setAttribute('aria-pressed', on); ui() }
 function list(){
-  if ($('panel').hidden) return; $('none').hidden = !!items.length;
+  if ($('panel').hidden) return; $('tw').hidden = !tpls.length;
+  $('tpl').replaceChildren(...tpls.map(t => {
+    const li = document.createElement('li'), b = document.createElement('button'), x = document.createElement('button'), n = document.createElement('b'), v = document.createElement('span');
+    b.className = 'pick'; b.style.setProperty('--c', t.color); n.textContent = t.name || KIND[t.type]; v.textContent = KIND[t.type]; b.append(document.createElement('i'), n, v); b.onclick = () => setTool(t.type, t);
+    x.textContent = 'Quitar'; x.style.alignSelf = 'center'; x.onclick = () => { if (x.textContent === 'Quitar'){ x.textContent = '¿Seguro?'; return } tpls = tpls.filter(i => i !== t); saveTpls() };
+    li.append(b, x); return li }));
+  $('none').hidden = !!items.length;
   $('list').replaceChildren(...[...items].reverse().map(d => {
     const li = document.createElement('li'), b = document.createElement('button'), x = document.createElement('button'), n = document.createElement('b'), v = document.createElement('span'), t = d.name || KIND[d.type];
     b.className = 'pick'; b.dataset.id = d.id; b.style.setProperty('--c', d.color); b.setAttribute('aria-current', d.id === sel);
-    n.textContent = t; v.textContent = (d.name ? KIND[d.type]+', ' : '')+(d.b ? money(Math.min(d.a.p,d.b.p))+' a '+money(Math.max(d.a.p,d.b.p)) : money(d.a.p));
+    n.textContent = t; v.textContent = (d.lock ? 'Bloqueado, ' : '')+(d.name ? KIND[d.type]+', ' : '')+(d.b ? money(Math.min(d.a.p,d.b.p))+' a '+money(Math.max(d.a.p,d.b.p)) : money(d.a.p));
     b.append(document.createElement('i'), n, v); b.onclick = () => goTo(d.id);
     x.textContent = 'Borrar'; x.setAttribute('aria-label', 'Borrar '+t); x.style.alignSelf = 'center'; x.onclick = () => { sel = d.id; del() };
     li.append(b, x); return li }));
@@ -411,20 +447,33 @@ $('big').onclick = async () => {
 };
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && big) setBig(false) });
 setBig(false);
-$('sws').onclick = e => { const b = e.target.closest('button'), d = items.find(i => i.id === sel); if (!b || !d) return; commit(copy(items)); d.color = color = b.dataset.c; store.set('color', color); save() };
+function change(f){ const d = items.find(i => i.id === sel); if (!d) return; commit(copy(items)); f(d); save() }
+const paintIt = c => { change(d => d.color = c); color = c; store.set('color', c) };
+$('sws').onclick = e => { const b = e.target.closest('button'); if (b) paintIt(b.dataset.c) };
+$('cx').onchange = e => paintIt(e.target.value);
+$('ec').onclick = () => setSub('c'); $('et').onclick = () => setSub('t');
+$('pos').onclick = e => { const b = e.target.closest('button'); if (b) change(d => { if (+b.dataset.p) d.pos = +b.dataset.p; else delete d.pos }) };
+$('ek').onclick = () => { change(d => { if (d.lock) delete d.lock; else d.lock = true }); say(items.find(i => i.id === sel)?.lock ? 'Bloqueado: no se mueve ni se borra' : 'Desbloqueado') };
+$('es').onclick = () => {
+  const d = items.find(i => i.id === sel); if (!d) return; const name = d.name || '', old = tpls.find(t => t.type === d.type && t.name === name);
+  const t = {id:old?.id || 't_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6), type:d.type, color:d.color, name, ...(d.pos ? {pos:d.pos} : {})};
+  if (old) tpls[tpls.indexOf(old)] = t; else tpls.push(t); saveTpls(); say('Plantilla '+(old ? 'actualizada' : 'guardada')+'. Está en Dibujos, Mis plantillas');
+};
+function saveTpls(){ store.set('tpls', tpls); if (track()) later(); ui() }
+$('mag').onclick = () => { mag = !mag; store.set('iman', mag); snapped = null; ui(); say(mag ? 'Imán activado: se ajusta a mechas y cuerpos' : 'Imán desactivado') };
 $('name').onchange = e => { const d = items.find(i => i.id === e.target.dataset.id), v = e.target.value.trim(); if (!d || d.name === v) return; commit(copy(items)); d.name = v; save() };
 $('name').onkeydown = e => { if (e.key === 'Enter') e.target.blur() };
-function del(){ if (!sel) return; commit(copy(items)); items = items.filter(i => i.id !== sel); sel = null; save() }
+function del(){ if (!sel) return; if (items.find(i => i.id === sel)?.lock) return say('Está bloqueado. Desbloquéalo para borrarlo'); commit(copy(items)); items = items.filter(i => i.id !== sel); sel = null; save() }
 $('del').onclick = del;
 $('undo').onclick = () => step(past, future); $('redo').onclick = () => step(future, past);
 $('hide').onclick = () => { hidden = !hidden; if (hidden) setTool(''); sel = null; ui() };
-$('clear').onclick = () => { commit(copy(items)); items = []; sel = null; save(); say('Dibujos borrados. Puedes recuperarlos con Deshacer'); focus = [] };
+$('clear').onclick = () => { if (items.every(d => d.lock)) return say('Todos los dibujos están bloqueados'); commit(copy(items)); items = items.filter(d => d.lock); sel = null; save(); say(items.length ? 'Dibujos borrados. Los bloqueados siguen ahí' : 'Dibujos borrados. Puedes recuperarlos con Deshacer'); focus = [] };
 $('now').onclick = () => { focus = []; ts.scrollToRealTime(); series.priceScale().applyOptions({autoScale:true}) };
 addEventListener('keydown', e => {
   if (e.target.matches('input,textarea') || document.querySelector('dialog[open]') || !$('diary').hidden) return; const k = e.key.toLowerCase();
   if (e.ctrlKey || e.metaKey){ if (k === 'z'){ e.preventDefault(); e.shiftKey ? step(future,past) : step(past,future) } else if (k === 'y'){ e.preventDefault(); step(future,past) } return }
   if (k === 'escape'){ panel(false); lookPanel(false); sel = null; setTool('') } else if (k === 'delete' || k === 'backspace') del();
-  else if (k === 'z') setTool('zone'); else if (k === 'l') setTool('line'); else if (k === 'h') setTool('hline');
+  else if (k === 'z') setTool('zone'); else if (k === 'l') setTool('line'); else if (k === 'h') setTool('hline'); else if (k === 'm') $('mag').click();
 });
 /* ---------- Pasar dibujos entre dispositivos ---------- */
 $('pass').onclick = () => { setTool(''); panel(false); $('code').value = JSON.stringify(items); $('dm').textContent = items.length+' dibujos en este dispositivo'; $('dlg').showModal() };
@@ -433,12 +482,15 @@ $('empty').onclick = () => { $('code').value = ''; $('code').focus() };
 $('cp').onclick = async () => { try { await navigator.clipboard.writeText($('code').value); $('dm').textContent = 'Copiado' } catch { $('code').focus(); $('code').select(); $('dm').textContent = 'Texto seleccionado: cópialo desde el menú' } };
 const okPt = q => q && Number.isFinite(q.t) && Number.isFinite(q.p);
 function cleanItem(d){
-  if (!d || typeof d.id !== 'string' || !KIND[d.type] || !COLORS.includes(d.color) || !okPt(d.a) || d.type !== 'hline' && !okPt(d.b)) return null;
-  return {id:d.id, type:d.type, color:d.color, name:String(d.name || '').slice(0,40), a:{t:d.a.t,p:d.a.p}, ...(d.type === 'hline' ? {} : {b:{t:d.b.t,p:d.b.p}})};
+  if (!d || typeof d.id !== 'string' || !KIND[d.type] || !hex.test(d.color)) return null;
+  const base = {id:d.id, type:d.type, color:d.color, name:String(d.name || '').slice(0,40), ...(Number.isInteger(d.pos) && d.pos > 0 && d.pos < 9 ? {pos:d.pos} : {})};
+  if (d.id.startsWith('t_')) return base; // plantilla: solo estilo
+  if (!okPt(d.a) || d.type !== 'hline' && !okPt(d.b)) return null;
+  return {...base, ...(d.lock === true ? {lock:true} : {}), a:{t:d.a.t,p:d.a.p}, ...(d.type === 'hline' ? {} : {b:{t:d.b.t,p:d.b.p}})};
 }
 $('ld').onclick = () => {
   let a; try { a = JSON.parse($('code').value).map(cleanItem) } catch {}
-  if (!a?.length || a.includes(null)) return void ($('dm').textContent = 'Ese código no es válido o está incompleto. No se cambió nada.');
+  if (!a?.length || a.some(d => !d?.a)) return void ($('dm').textContent = 'Ese código no es válido o está incompleto. No se cambió nada.');
   const got = new Map(a.map(d => [d.id, d]));
   commit(copy(items)); items = [...items.filter(d => !got.has(d.id)), ...got.values()]; sel = null; hidden = false; save();
   $('dlg').close(); say(got.size+' dibujos cargados');
@@ -635,15 +687,14 @@ async function syncDrawings(files){
     for (const id in theirs){
       const t = theirs[id], m = marks[id]; if (!Number.isFinite(t?.mod) || m && m.mod >= t.mod) continue;
       let d = null; if (t.j){ try { d = cleanItem(JSON.parse(t.j)) } catch {} if (!d || d.id !== id) continue }
-      const k = items.findIndex(i => i.id === id); if (d) k < 0 ? items.push(d) : items[k] = d; else if (k >= 0) items.splice(k, 1);
+      const L = id.startsWith('t_') ? tpls : items, k = L.findIndex(i => i.id === id); if (d) k < 0 ? L.push(d) : L[k] = d; else if (k >= 0) L.splice(k, 1);
       marks[id] = {j:d && JSON.stringify(d), mod:t.mod}; ch = true;
     }
-    if (ch){ past = []; future = []; store.set('items', items); store.set('marks', marks); ui() }
+    if (ch){ past = []; future = []; store.set('items', items); store.set('tpls', tpls); store.set('marks', marks); ui() }
     cloud.sha[p] = files[p];
   }
-  const mine = JSON.stringify(marks);
-  if (!files[p] || cloud.dib !== mine){
-    const same = theirs && Object.keys(marks).length === Object.keys(theirs).length && Object.keys(marks).every(id => theirs[id]?.mod === marks[id].mod);
+  const mine = JSON.stringify(marks), same = theirs && Object.keys(marks).length === Object.keys(theirs).length && Object.keys(marks).every(id => theirs[id]?.mod === marks[id].mod);
+  if (!files[p] || cloud.dib !== mine || theirs && !same){
     if (!same){ await putFile(files, p, asJson({v:1, d:marks})); cloud.sha[p] = files[p] }
     cloud.dib = mine;
   }
