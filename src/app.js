@@ -35,26 +35,28 @@ const ts = chart.timeScale();
 const LOOKS = [['Clásico','#2fb59a','#f0574b','#16191c'],['Fondo blanco','#16917a','#d93a30','#ffffff'],['Azul y naranja','#4c9df0','#f08a3c','#101316'],['Blanco y gris','#f2f4f5','#737d86','#000000']]
   .map(([name,up,down,bg]) => ({name,up,down,bg}));
 const hex = /^#[0-9a-f]{6}$/i;
-let look = store.get('look', null); if (!look || ![look.up,look.down,look.bg].every(c => hex.test(c))) look = {...LOOKS[0]};
+let look = store.get('look', null); if (!look || ![look.up,look.down,look.bg].every(c => hex.test(c))) look = {...LOOKS[0]}; if (!hex.test(look.ny)) delete look.ny;
 const rgb = c => [1,3,5].map(i => parseInt(c.slice(i,i+2),16));
 // textos y cuadrícula se calculan a partir del fondo para que siempre se lean
 const isLight = () => { const [a,b,c] = rgb(look.bg).map(v => (v/255)**2.2); return .2126*a+.7152*b+.0722*c > .2 };
 const ink = () => isLight() ? '#14181b' : '#eef1f3';
 const mix = k => { const a = rgb(look.bg), b = rgb(ink()); return '#'+a.map((v,i) => Math.round(v+(b[i]-v)*k).toString(16).padStart(2,'0')).join('') };
+const nyColor = () => look.ny || (isLight() ? '#a35c00' : '#f2b04a');
 function applyLook(){
   const {up,down,bg} = look, grid = {color:mix(.07)}, edge = mix(.2);
   chart.applyOptions({layout:{background:{color:bg}, textColor:mix(.72)}, grid:{vertLines:grid, horzLines:grid}, rightPriceScale:{borderColor:edge}, timeScale:{borderColor:edge}});
   series.applyOptions({upColor:up, downColor:down, wickUpColor:up, wickDownColor:down});
-  for (const k of ['up','down','bg']) $('c-'+k).value = look[k];
+  for (const k of ['up','down','bg']) $('c-'+k).value = look[k]; $('c-ny').value = nyColor();
   for (const b of $('pre').children){ const l = LOOKS[b.dataset.i]; b.setAttribute('aria-pressed', l.up === up && l.down === down && l.bg === bg) }
   dirty = true;
 }
 let dirty = true;
-function setLook(l){ look = {up:l.up, down:l.down, bg:l.bg}; store.set('look', look); applyLook() }
+function setLook(l, ny = look.ny){ look = {up:l.up, down:l.down, bg:l.bg, ...(ny ? {ny} : {})}; store.set('look', look); applyLook() }
 $('pre').innerHTML = LOOKS.map((l,i) => `<button data-i="${i}" aria-label="${l.name}" title="${l.name}" style="--u:${l.up};--d:${l.down};--b:${l.bg}"><i></i><i></i></button>`).join('');
 $('pre').onclick = e => { const b = e.target.closest('button'); if (b) setLook(LOOKS[b.dataset.i]) };
 for (const k of ['up','down','bg']) $('c-'+k).oninput = e => setLook({...look, [k]:e.target.value});
-$('lr').onclick = () => setLook(LOOKS[0]);
+$('c-ny').oninput = e => setLook(look, e.target.value);
+$('lr').onclick = () => setLook(LOOKS[0], '');
 function lookPanel(on){ $('look').hidden = !on; $('lookb').setAttribute('aria-expanded', on); $('lookb').setAttribute('aria-pressed', on) }
 $('lookb').onclick = () => { const on = $('look').hidden; setTool(''); panel(false); sel = null; ui(); lookPanel(on) };
 $('lc').onclick = () => lookPanel(false);
@@ -195,13 +197,14 @@ function paintNy(s, P){
   if (!nyOn || tf[2] > 3600) return;
   const now = Date.now()/1000, list = nySessions(idxToTime(-s.x0/s.w), Math.min(now, idxToTime((P.w-s.x0)/s.w))), last = list[list.length-1];
   const miss = list.filter(i => !nyPx.has(i.o)).pop(); if (miss) nyLoad(miss.o);
-  g.strokeStyle = g.fillStyle = isLight() ? '#a35c00' : '#f2b04a'; g.lineWidth = 2; g.font = '600 13px Inter,system-ui,sans-serif';
+  g.strokeStyle = g.fillStyle = nyColor(); g.lineWidth = 2; g.font = '600 13px Inter,system-ui,sans-serif';
   for (const i of list){
     const p = nyPx.get(i.o); if (p === undefined) continue;
     const y = series.priceToCoordinate(p), a = s.x0+timeToIdx(i.o)*s.w, b = s.x0+timeToIdx(i.c)*s.w; if (y === null) continue;
     g.beginPath(); g.moveTo(a,y); g.lineTo(b,y); g.stroke();
     const t = now < i.c ? 'Abrió Nueva York '+clock(i.o)+', cierra '+clock(i.c) : 'Nueva York abrió '+clock(i.o)+', cerró '+clock(i.c), w = g.measureText(t).width;
-    if (i === last || w < b-a) g.fillText(t, Math.max(8, Math.min(a, P.w-w-8)), y-8);
+    if (i !== last && w > b-a) continue;
+    const x = Math.max(8, Math.min(a, P.w-w-8)), c = g.fillStyle; g.fillStyle = look.bg; g.globalAlpha = .88; g.fillRect(x-4, y-23, w+8, 19); g.globalAlpha = 1; g.fillStyle = c; g.fillText(t, x, y-9);
   }
 }
 function nyUi(){ $('nyb').setAttribute('aria-pressed', nyOn); dirty = true }
