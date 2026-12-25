@@ -564,14 +564,14 @@ async function notify(title, body, tag){
   const o = {body, tag, renotify:true, icon:'icon-192.png', vibrate:[200,100,200]};
   try { const w = await worker; if (w) await w.showNotification(title, o); else new Notification(title, o) } catch {}
 }
-function touch(lo, hi, price, gap){ // lo..hi: recorrido del precio desde la última revisión
+function touch(lo, hi, price, gap, told){ // lo..hi: recorrido del precio desde la última revisión
   const ids = new Set();
   for (const d of items){
     if (d.type === 'line' || d.mute) continue; ids.add(d.id);
     const [a, b] = level(d), k = a+'_'+b, s = armed.get(d.id);
     if (!s || s.k !== k){ armed.set(d.id, {k, on:price < a || price > b}); continue }
     if (s.on && hi >= a && lo <= b){
-      s.on = false; const n = d.name || KIND[d.type];
+      s.on = false; if (told?.has(d.id)) continue; const n = d.name || KIND[d.type];
       notify('BTC tocó '+n, (gap ? 'Mientras la app estaba en pausa. Precio ahora ' : 'Precio ')+money(price)+(a === b ? ', línea en '+money(a) : ', zona de '+money(a)+' a '+money(b)), d.id); say('BTC tocó '+n+', precio '+money(price));
     } else if (!s.on && (price < a*.999 || price > b*1.001)) s.on = true; // vuelve a avisar cuando el precio se aleja 0.1 %
   }
@@ -594,7 +594,9 @@ async function watch(p){
       if (!alerts) return;
     } else { lo = Math.min(p, lastP); hi = Math.max(p, lastP) }
   }
-  lastP = p; lastAt = now; touch(lo, hi, p, gap); if (gap || now-seenAt > 15000) keepSeen();
+  const told = new Set(); // los que ya llegaron como notificación con la app cerrada
+  if (gap) try { filling = true; const c = await caches.open('avisos'); for (const d of items){ const r = await c.match('./aviso/'+d.id); if (r && +(await r.text()) >= lastAt-60000) told.add(d.id) } } catch {} finally { filling = false }
+  lastP = p; lastAt = now; touch(lo, hi, p, gap, told); if (gap || now-seenAt > 15000) keepSeen();
 }
 async function setAlerts(on){
   if (on){

@@ -81,7 +81,7 @@ async function main(){
   }
   const key = id => id+':'+crypto.createHash('sha256').update(subs[id].endpoint).digest('hex').slice(0,12), hi = [], dead = []; let sent = 0;
   for (const id of ids){
-    const msgs = [...((old.hi || []).includes(key(id)) ? [] : [{t:'hola'}]), ...hits.map(h => ({t:'zona', ...h}))]; let ok = true;
+    const msgs = [...((old.hi || []).includes(key(id)) ? [] : [{t:'hola'}]), ...(process.env.PRUEBA === 'si' ? [{t:'google'}] : []), ...hits.map(h => ({t:'zona', ...h}))]; let ok = true;
     for (const m of msgs){ let s = 0; try { s = await push(subs[id], av.v.vapid, m) } catch {} if (s === 404 || s === 410){ dead.push(id); ok = false; break } if (m.t === 'hola' && !(s >= 200 && s < 300)) ok = false; if (!(s >= 200 && s < 300)) console.log('::warning::Un aviso no se pudo entregar, código '+s); else sent++ }
     if (ok) hi.push(key(id));
   }
