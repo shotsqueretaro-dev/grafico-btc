@@ -556,7 +556,7 @@ function hit(x, y, touch){
 function grab(x, y, touch){ const h = hit(x, y, touch); if (h?.d.lock) h.soft = true; return h } // lo bloqueado se selecciona, no se mueve
 const freeze = f => chart.applyOptions({handleScroll:!f, handleScale:!f});
 /* ---------- Avisos: el precio toca una zona o una línea horizontal ---------- */
-let alerts = store.get('avisos', false) && 'Notification' in self && Notification.permission === 'granted';
+let cloud = null; let alerts = store.get('avisos', false) && 'Notification' in self && Notification.permission === 'granted';
 let lastP = null, lastAt = 0, filling = false; const armed = new Map(); // id -> {k: precios, on: listo para avisar}
 const level = d => d.type === 'zone' ? [Math.min(d.a.p,d.b.p), Math.max(d.a.p,d.b.p)] : [d.a.p, d.a.p];
 const worker = 'serviceWorker' in navigator && location.protocol !== 'file:' ? navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).catch(() => null) : Promise.resolve(null);
@@ -564,7 +564,7 @@ async function notify(title, body, tag){
   const o = {body, tag, renotify:true, icon:'icon-192.png', vibrate:[200,100,200]};
   try { const w = await worker; if (w) await w.showNotification(title, o); else new Notification(title, o) } catch {}
 }
-function touch(lo, hi, price){ // lo..hi: recorrido del precio desde la última revisión
+function touch(lo, hi, price, gap){ // lo..hi: recorrido del precio desde la última revisión
   const ids = new Set();
   for (const d of items){
     if (d.type === 'line' || d.mute) continue; ids.add(d.id);
@@ -572,21 +572,29 @@ function touch(lo, hi, price){ // lo..hi: recorrido del precio desde la última 
     if (!s || s.k !== k){ armed.set(d.id, {k, on:price < a || price > b}); continue }
     if (s.on && hi >= a && lo <= b){
       s.on = false; const n = d.name || KIND[d.type];
-      notify('BTC tocó '+n, 'Precio '+money(price)+(a === b ? ', línea en '+money(a) : ', zona de '+money(a)+' a '+money(b)), d.id); say('BTC tocó '+n+', precio '+money(price));
+      notify('BTC tocó '+n, (gap ? 'Mientras la app estaba en pausa. Precio ahora ' : 'Precio ')+money(price)+(a === b ? ', línea en '+money(a) : ', zona de '+money(a)+' a '+money(b)), d.id); say('BTC tocó '+n+', precio '+money(price));
     } else if (!s.on && (price < a*.999 || price > b*1.001)) s.on = true; // vuelve a avisar cuando el precio se aleja 0.1 %
   }
   for (const id of armed.keys()) if (!ids.has(id)) armed.delete(id);
 }
+// Lo último revisado se guarda, así al abrir o volver a la app se revisa lo que pasó mientras tanto
+let seenAt = 0; const seen = store.get('vigia', null);
+if (alerts && seen && Number.isFinite(seen.p) && Number.isFinite(seen.at)){ lastP = seen.p; lastAt = seen.at; for (const [id, k, on] of seen.a || []) armed.set(id, {k, on}) }
+function keepSeen(){ if (alerts && lastP !== null){ seenAt = Date.now(); store.set('vigia', {p:lastP, at:lastAt, a:[...armed].map(([id, s]) => [id, s.k, s.on])}) } }
+addEventListener('visibilitychange', () => { if (document.hidden) keepSeen() }); addEventListener('pagehide', keepSeen);
 async function watch(p){
   if (!alerts){ lastP = null; armed.clear(); return } if (filling) return;
-  const now = Date.now(), from = lastAt; let lo = p, hi = p;
-  if (lastP !== null){ lo = Math.min(p, lastP); hi = Math.max(p, lastP);
-    if (now-from > 90000 && cloud?.rev){ armed.clear(); lo = hi = p } // de ese rato ya se encargó el revisor de GitHub
-    else if (now-from > 90000){ // la app estuvo pausada: se revisan las velas de ese rato
-      filling = true; const m = now-from > 9e5*60 ? '1h' : '1m';
-      try { for (const k of await api(`klines?symbol=BTCUSDT&interval=${m}&startTime=${from}&limit=1000`)){ lo = Math.min(lo, +k[3]); hi = Math.max(hi, +k[2]) } } catch { filling = false; return }
-      filling = false } }
-  lastP = p; lastAt = now; touch(lo, hi, p);
+  const now = Date.now(); let lo = p, hi = p, gap = false;
+  if (lastP !== null){
+    if (now-lastAt > 90000){
+      // el revisor de GitHub cubre lo anterior a una hora; lo reciente se revisa aquí porque él llega tarde
+      const from = cloud?.rev ? Math.max(lastAt, now-36e5) : lastAt; if (from === lastAt){ lo = Math.min(p, lastP); hi = Math.max(p, lastP) }
+      filling = gap = true;
+      try { for (const k of await api(`klines?symbol=BTCUSDT&interval=${now-from > 9e5*60 ? '1h' : '1m'}&startTime=${from}&limit=1000`)){ lo = Math.min(lo, +k[3]); hi = Math.max(hi, +k[2]) } } catch { return } finally { filling = false }
+      if (!alerts) return;
+    } else { lo = Math.min(p, lastP); hi = Math.max(p, lastP) }
+  }
+  lastP = p; lastAt = now; touch(lo, hi, p, gap); if (gap || now-seenAt > 15000) keepSeen();
 }
 async function setAlerts(on){
   if (on){
@@ -595,7 +603,7 @@ async function setAlerts(on){
     if (q !== 'granted') return say('Las notificaciones están bloqueadas. Actívalas en los ajustes de la app o del sitio');
     notify('Avisos activados', 'Te avisaré cuando BTC toque tus zonas mientras la app esté abierta', 'inicio');
   }
-  alerts = on; store.set('avisos', on); later(300); lastP = null; armed.clear(); ui(); pushUi(); say(on ? 'Avisos activados para tus zonas y líneas horizontales' : 'Avisos desactivados'); return true;
+  alerts = on; store.set('avisos', on); store.set('vigia', null); later(300); lastP = null; armed.clear(); ui(); pushUi(); say(on ? 'Avisos activados para tus zonas y líneas horizontales' : 'Avisos desactivados'); return true;
 }
 
 function setTool(t, tpl = null){ tplNow = tpl; snapped = null; if (t){ panel(false); lookPanel(false) } tool = t; draft = null; if (t){ sel = null; if (hidden) hidden = false } freeze(!!t); $('wrap').classList.toggle('draw', !!t); $('wrap').classList.remove('hit'); ui();
@@ -897,7 +905,7 @@ $('file').onchange = async e => {
 /* ---------- Sincronización con un repositorio privado de GitHub ----------
    dibujos.json, notas/<id>.json y capturas/<id>.jpg. En cada nota o dibujo gana el cambio más reciente. */
 const REPO = 'grafico-btc-datos';
-let cloud = store.get('nube', null), busy = false, again = false, syncT, stale = false;
+cloud = store.get('nube', null); let busy = false, again = false, syncT, stale = false;
 const saveCloud = () => store.set('nube', cloud);
 function later(ms = 3000){ if (!cloud) return; clearTimeout(syncT); syncT = setTimeout(syncNow, ms) }
 class Gh extends Error { constructor(code){ super('GitHub '+code); this.code = code } }
