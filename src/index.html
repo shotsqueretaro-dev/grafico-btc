@@ -33,7 +33,7 @@ nav button{flex:none}
 #wrap.draw,#wrap.draw *{cursor:crosshair!important}
 #wrap.hit,#wrap.hit *{cursor:move!important}
 #edit{position:absolute;z-index:6;top:8px;left:8px;background:var(--pan);border:1px solid var(--line);border-radius:8px;padding:3px;max-width:calc(100% - 80px)}
-#eb,#e1{display:flex}#eb button{width:44px;min-height:42px;padding:0;display:grid;place-items:center}#eb svg{width:22px;height:22px;stroke-width:1.8}#ec i{width:22px;height:22px;border-radius:50%;background:var(--c)}
+#eb,#e1{display:flex}#eb button{width:42px;min-height:42px;padding:0;display:grid;place-items:center}#eb svg{width:22px;height:22px;stroke-width:1.8}#ec i{width:22px;height:22px;border-radius:50%;background:var(--c)}
 #edit button[aria-expanded=true]{background:var(--line)}#sws{display:flex;flex-wrap:wrap}#e1,#e2{border-top:1px solid var(--line);margin-top:3px;padding:5px 3px 3px}
 #cx{width:26px;height:26px;padding:0;border:0;background:none;cursor:pointer}
 #e2{display:flex;gap:8px;align-items:center}#pos{display:grid;grid-template-columns:repeat(3,30px);flex:none}#pos button{min-height:26px;padding:0;border-radius:4px;display:grid;place-items:center}#pos i{width:12px;height:4px;border-radius:2px;background:currentColor;opacity:.45}#pos button[aria-pressed=true] i{opacity:1}
@@ -97,7 +97,7 @@ textarea{width:100%;height:110px;background:var(--bg);color:var(--ink);border:1p
 <button id="open" aria-expanded="false" aria-controls="panel">Dibujos</button><button id="mag" title="Ajustar a mechas y cuerpos (M)">Imán</button><button id="shot">Captura</button><button data-tool="" hidden>Cancelar</button>
 <span class="gap"></span>
 <button id="undo" title="Ctrl+Z">Deshacer</button><button id="redo" title="Ctrl+Y">Rehacer</button>
-<span class="gap"></span><button id="now">Ir al precio actual</button><button id="nyb" title="Apertura y cierre de la bolsa de Nueva York">Nueva York</button><button id="lookb" aria-expanded="false" aria-controls="look">Colores</button>
+<span class="gap"></span><button id="now">Ir al precio actual</button><button id="alb" title="Notificar cuando el precio toque una zona">Avisos</button><button id="nyb" title="Apertura y cierre de la bolsa de Nueva York">Nueva York</button><button id="lookb" aria-expanded="false" aria-controls="look">Colores</button>
 </nav></div>
 <main id="wrap"><div id="chart"></div><canvas id="ov"></canvas>
 <div id="edit" hidden><div id="eb">
@@ -105,7 +105,8 @@ textarea{width:100%;height:110px;background:var(--bg);color:var(--ink);border:1p
 <button id="et" aria-label="Texto" title="Texto y posición" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M5 7V5h14v2M12 5v14M9 19h6"/></svg></button>
 <button id="ek" aria-label="Bloquear" title="Bloquear"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path id="ekp"/></svg></button>
 <button id="es" aria-label="Guardar como plantilla" title="Guardar como plantilla"><svg viewBox="0 0 24 24"><path d="m12 4 2.5 5.2 5.7.8-4.1 4 1 5.7-5.1-2.7-5.1 2.7 1-5.7-4.1-4 5.7-.8z"/></svg></button>
-<button id="del" aria-label="Borrar" title="Borrar"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10.500 11v5M13.500 11v5"/></svg></button></div>
+<button id="eb2" aria-label="Aviso"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4"/><path id="ebp" d="M4 4l16 16"/></svg></button>
+<button id="del" aria-label="Borrar" title="Borrar"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10.5 11v5M13.5 11v5"/></svg></button></div>
 <div id="e1" hidden><span id="sws"></span><label class="sw" title="Otro color"><input type="color" id="cx" aria-label="Otro color"></label></div>
 <div id="e2" hidden><input id="name" maxlength="40" placeholder="Texto" aria-label="Texto del dibujo"><div id="pos" role="group" aria-label="Posición del texto"></div></div></div>
 <section id="panel" class="pn" aria-label="Dibujos" hidden>

@@ -144,7 +144,7 @@ let open24 = 0;
 async function day(){ try { open24 = +(await api('ticker/24hr?symbol=BTCUSDT')).openPrice; header() } catch {} }
 setInterval(day, 60000);
 function header(){
-  const l = bars[bars.length-1]; if (!l) return;
+  const l = bars[bars.length-1]; if (!l) return; watch(l.close);
   $('price').textContent = money(l.close); document.title = money(l.close)+' BTC';
   if (open24){ const p = (l.close/open24-1)*100; $('chg').textContent = (p >= 0 ? '+' : '')+p.toFixed(2)+'% en 24 h'; $('chg').style.color = p >= 0 ? 'var(--up)' : 'var(--down)' }
 }
@@ -325,6 +325,48 @@ function hit(x, y, touch){
 }
 function grab(x, y, touch){ const h = hit(x, y, touch); if (h?.d.lock) h.soft = true; return h } // lo bloqueado se selecciona, no se mueve
 const freeze = f => chart.applyOptions({handleScroll:!f, handleScale:!f});
+/* ---------- Avisos: el precio toca una zona o una línea horizontal ---------- */
+let alerts = store.get('avisos', false) && 'Notification' in self && Notification.permission === 'granted';
+let lastP = null, lastAt = 0, filling = false; const armed = new Map(); // id -> {k: precios, on: listo para avisar}
+const level = d => d.type === 'zone' ? [Math.min(d.a.p,d.b.p), Math.max(d.a.p,d.b.p)] : [d.a.p, d.a.p];
+const worker = 'serviceWorker' in navigator && location.protocol !== 'file:' ? navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).catch(() => null) : Promise.resolve(null);
+async function notify(title, body, tag){
+  const o = {body, tag, renotify:true, icon:'icon-192.png', vibrate:[200,100,200]};
+  try { const w = await worker; if (w) await w.showNotification(title, o); else new Notification(title, o) } catch {}
+}
+function touch(lo, hi, price){ // lo..hi: recorrido del precio desde la última revisión
+  const ids = new Set();
+  for (const d of items){
+    if (d.type === 'line' || d.mute) continue; ids.add(d.id);
+    const [a, b] = level(d), k = a+'_'+b, s = armed.get(d.id);
+    if (!s || s.k !== k){ armed.set(d.id, {k, on:price < a || price > b}); continue }
+    if (s.on && hi >= a && lo <= b){
+      s.on = false; const n = d.name || KIND[d.type];
+      notify('BTC tocó '+n, 'Precio '+money(price)+(a === b ? ', línea en '+money(a) : ', zona de '+money(a)+' a '+money(b)), d.id); say('BTC tocó '+n+', precio '+money(price));
+    } else if (!s.on && (price < a*.999 || price > b*1.001)) s.on = true; // vuelve a avisar cuando el precio se aleja 0.1 %
+  }
+  for (const id of armed.keys()) if (!ids.has(id)) armed.delete(id);
+}
+async function watch(p){
+  if (!alerts){ lastP = null; armed.clear(); return } if (filling) return;
+  const now = Date.now(), from = lastAt; let lo = p, hi = p;
+  if (lastP !== null){ lo = Math.min(p, lastP); hi = Math.max(p, lastP);
+    if (now-from > 90000){ // la app estuvo pausada: se revisan las velas de ese rato
+      filling = true; const m = now-from > 9e5*60 ? '1h' : '1m';
+      try { for (const k of await api(`klines?symbol=BTCUSDT&interval=${m}&startTime=${from}&limit=1000`)){ lo = Math.min(lo, +k[3]); hi = Math.max(hi, +k[2]) } } catch { filling = false; return }
+      filling = false } }
+  lastP = p; lastAt = now; touch(lo, hi, p);
+}
+async function setAlerts(on){
+  if (on){
+    if (!('Notification' in self)) return say('Este navegador no permite notificaciones. Instala la app o usa Chrome');
+    const q = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+    if (q !== 'granted') return say('Las notificaciones están bloqueadas. Actívalas en los ajustes de la app o del sitio');
+    notify('Avisos activados', 'Te avisaré cuando BTC toque tus zonas, con la app abierta', 'inicio');
+  }
+  alerts = on; store.set('avisos', on); lastP = null; armed.clear(); ui(); say(on ? 'Avisos activados para tus zonas y líneas horizontales' : 'Avisos desactivados'); return true;
+}
+
 function setTool(t, tpl = null){ tplNow = tpl; snapped = null; if (t){ panel(false); lookPanel(false) } tool = t; draft = null; if (t){ sel = null; if (hidden) hidden = false } freeze(!!t); $('wrap').classList.toggle('draw', !!t); $('wrap').classList.remove('hit'); ui();
   if (t) say(t === 'hline' ? 'Toca el precio donde quieres la línea' : t === 'zone' ? 'Arrastra de una esquina a la otra' : 'Arrastra del inicio al final de la línea') }
 const pos = e => { const r = $('wrap').getBoundingClientRect(); return {x:e.clientX-r.left, y:e.clientY-r.top} };
@@ -394,10 +436,12 @@ function ui(){
   if (d){ if (document.activeElement !== $('name') || $('name').dataset.id !== d.id) $('name').value = d.name; $('name').dataset.id = d.id;
     for (const s of $('sws').children) s.setAttribute('aria-pressed', s.dataset.c === d.color);
     $('ec').style.setProperty('--c', d.color); $('cx').value = d.color; $('del').disabled = !!d.lock;
-    $('ekp').setAttribute('d', d.lock ? 'M8 11V8a4 4 0 0 1 8 0v3' : 'M8 11V8a4 4 0 0 1 7.500-2'); $('ek').setAttribute('aria-pressed', !!d.lock); $('ek').title = d.lock ? 'Desbloquear' : 'Bloquear'; $('ek').setAttribute('aria-label', $('ek').title);
+    const bell = alerts && !d.mute; $('eb2').hidden = d.type === 'line'; $('ebp').style.display = bell ? 'none' : ''; $('eb2').title = bell ? 'Quitar aviso' : 'Avisar cuando el precio llegue'; $('eb2').setAttribute('aria-label', $('eb2').title);
+    $('ekp').setAttribute('d', d.lock ? 'M8 11V8a4 4 0 0 1 8 0v3' : 'M8 11V8a4 4 0 0 1 7.5-2'); $('ek').setAttribute('aria-pressed', !!d.lock); $('ek').title = d.lock ? 'Desbloquear' : 'Bloquear'; $('ek').setAttribute('aria-label', $('ek').title);
     for (const b of $('pos').children){ b.hidden = d.type !== 'zone' && Math.floor(b.dataset.p/3) === 1; b.setAttribute('aria-pressed', +b.dataset.p === (d.pos || 0)) } }
   else if (sub) setSub(sub);
   $('mag').setAttribute('aria-pressed', mag);
+  $('alb').setAttribute('aria-pressed', alerts);
   $('undo').disabled = !past.length; $('redo').disabled = !future.length; $('clear').disabled = !items.length;
   $('hide').textContent = hidden ? 'Mostrar' : 'Ocultar'; $('hide').setAttribute('aria-pressed', hidden);
 }
@@ -454,6 +498,11 @@ $('cx').onchange = e => paintIt(e.target.value);
 $('ec').onclick = () => setSub('c'); $('et').onclick = () => setSub('t');
 $('pos').onclick = e => { const b = e.target.closest('button'); if (b) change(d => { if (+b.dataset.p) d.pos = +b.dataset.p; else delete d.pos }) };
 $('ek').onclick = () => { change(d => { if (d.lock) delete d.lock; else d.lock = true }); say(items.find(i => i.id === sel)?.lock ? 'Bloqueado: no se mueve ni se borra' : 'Desbloqueado') };
+$('alb').onclick = () => setAlerts(!alerts);
+$('eb2').onclick = async () => {
+  if (!alerts){ const id = sel; if (await setAlerts(true)){ sel = id; if (items.find(i => i.id === id)?.mute) change(d => delete d.mute) } return }
+  change(d => { if (d.mute) delete d.mute; else d.mute = true }); say(items.find(i => i.id === sel)?.mute ? 'Este dibujo ya no avisa' : 'Este dibujo avisará cuando el precio lo toque');
+};
 $('es').onclick = () => {
   const d = items.find(i => i.id === sel); if (!d) return; const name = d.name || '', old = tpls.find(t => t.type === d.type && t.name === name);
   const t = {id:old?.id || 't_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6), type:d.type, color:d.color, name, ...(d.pos ? {pos:d.pos} : {})};
@@ -486,7 +535,7 @@ function cleanItem(d){
   const base = {id:d.id, type:d.type, color:d.color, name:String(d.name || '').slice(0,40), ...(Number.isInteger(d.pos) && d.pos > 0 && d.pos < 9 ? {pos:d.pos} : {})};
   if (d.id.startsWith('t_')) return base; // plantilla: solo estilo
   if (!okPt(d.a) || d.type !== 'hline' && !okPt(d.b)) return null;
-  return {...base, ...(d.lock === true ? {lock:true} : {}), a:{t:d.a.t,p:d.a.p}, ...(d.type === 'hline' ? {} : {b:{t:d.b.t,p:d.b.p}})};
+  return {...base, ...(d.lock === true ? {lock:true} : {}), ...(d.mute === true ? {mute:true} : {}), a:{t:d.a.t,p:d.a.p}, ...(d.type === 'hline' ? {} : {b:{t:d.b.t,p:d.b.p}})};
 }
 $('ld').onclick = () => {
   let a; try { a = JSON.parse($('code').value).map(cleanItem) } catch {}
