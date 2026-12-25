@@ -105,7 +105,7 @@ textarea{width:100%;height:110px;background:var(--bg);color:var(--ink);border:1p
 </section>
 <section id="look" class="pn" aria-label="Colores del gráfico" hidden>
 <div id="pre"></div>
-<label>Velas que suben<input type="color" id="c-up"></label><label>Velas que bajan<input type="color" id="c-down"></label><label>Fondo<input type="color" id="c-bg"></label><label>Línea de Nueva York<input type="color" id="c-ny"></label>
+<label>Velas que suben<input type="color" id="c-up"></label><label>Velas que bajan<input type="color" id="c-down"></label><label>Fondo<input type="color" id="c-bg"></label><label>Líneas de Nueva York<input type="color" id="c-ny"></label>
 <div class="row"><button id="lr">Restablecer</button><button id="lc">Cerrar</button></div></section>
 <button id="big" aria-label="Ampliar gráfico" title="Ampliar gráfico"><svg viewBox="0 0 24 24"><path id="bigp"/></svg></button>
 </main>
@@ -332,33 +332,27 @@ function nySession(t){ // t: medianoche UTC de la fecha
 }
 function nySessions(from, to){ const a = []; for (let t = Math.floor(from/86400)*DAY-DAY; t <= to*1000; t += DAY){ const s = nySession(t); if (s && s.c > from && s.o <= to) a.push(s) } return a }
 //<NY
-let nyOn = store.get('ny', true), nyBusy = false, nyWait = 0;
-const nyPx = new Map(); // apertura -> precio exacto, tomado de velas de 30 min para que sea igual en toda temporalidad
+let nyOn = store.get('ny', true);
 const clock = t => { const d = new Date(t*1000), p = n => String(n).padStart(2,'0'); return p(d.getHours())+':'+p(d.getMinutes()) };
-async function nyLoad(o){
-  if (nyBusy || Date.now() < nyWait) return; nyBusy = true;
-  try { for (const k of await api(`klines?symbol=BTCUSDT&interval=30m&limit=1000&endTime=${(o+1800)*1000-1}`)) nyPx.set(k[0]/1000, +k[1]); if (!nyPx.has(o)) nyWait = Date.now()+4000; dirty = true }
-  catch { nyWait = Date.now()+8000 } finally { nyBusy = false }
-}
-function paintNy(s, P){
+function paintNy(s, P){ // líneas verticales punteadas a la hora de apertura y de cierre
   if (!nyOn || tf[2] > 3600) return;
-  const now = Date.now()/1000, list = nySessions(idxToTime(-s.x0/s.w), Math.min(now, idxToTime((P.w-s.x0)/s.w))), last = list[list.length-1];
-  const miss = list.filter(i => !nyPx.has(i.o)).pop(); if (miss) nyLoad(miss.o);
-  g.strokeStyle = g.fillStyle = nyColor(); g.lineWidth = 2; g.font = '600 13px Inter,system-ui,sans-serif';
-  for (const i of list){
-    const p = nyPx.get(i.o); if (p === undefined) continue;
-    const y = series.priceToCoordinate(p), a = s.x0+timeToIdx(i.o)*s.w, b = s.x0+timeToIdx(i.c)*s.w; if (y === null) continue;
-    g.beginPath(); g.moveTo(a,y); g.lineTo(b,y); g.stroke();
-    const t = now < i.c ? 'Abrió Nueva York '+clock(i.o)+', cierra '+clock(i.c) : 'Nueva York abrió '+clock(i.o)+', cerró '+clock(i.c), w = g.measureText(t).width;
-    if (i !== last && w > b-a) continue;
-    const x = Math.max(8, Math.min(a, P.w-w-8)), c = g.fillStyle; g.fillStyle = look.bg; g.globalAlpha = .88; g.fillRect(x-4, y-23, w+8, 19); g.globalAlpha = 1; g.fillStyle = c; g.fillText(t, x, y-9);
-  }
+  const now = Date.now()/1000, X = t => s.x0+timeToIdx(t)*s.w, list = nySessions(idxToTime(-s.x0/s.w), Math.min(now, idxToTime((P.w-s.x0)/s.w)));
+  g.save(); g.lineWidth = 1.75; g.font = '600 13px Inter,system-ui,sans-serif';
+  const mark = (t, text, y, room, line) => {
+    const x = Math.round(X(t)); if (x < 0 || x > P.w) return;
+    if (line){ g.strokeStyle = nyColor(); g.setLineDash([2,5]); g.lineCap = 'round'; g.beginPath(); g.moveTo(x,0); g.lineTo(x,P.h); g.stroke(); return }
+    const w = g.measureText(text).width; if (w+16 > room) return;
+    const l = x+w+12 > P.w ? x-w-8 : x+8; g.fillStyle = look.bg; g.globalAlpha = .88; g.fillRect(l-4,y-14,w+8,19); g.globalAlpha = 1; g.fillStyle = nyColor(); g.fillText(text,l,y);
+  };
+  for (const line of [true, false]) list.forEach((i, k) => { // primero las líneas y encima los textos const room = list[k+1] ? X(list[k+1].o)-X(i.o) : Infinity;
+    mark(i.o, 'Abrió Nueva York '+clock(i.o), 20, room, line); mark(i.c, (now < i.c ? 'Cierra' : 'Cerró')+' Nueva York '+clock(i.c), 42, room, line) });
+  g.restore();
 }
 function nyUi(){ $('nyb').setAttribute('aria-pressed', nyOn); dirty = true }
 $('nyb').onclick = () => {
   nyOn = !nyOn; store.set('ny', nyOn); nyUi(); if (!nyOn) return;
   const now = Date.now()/1000, next = nySessions(now, now+10*86400)[0], day = next && new Date(next.o*1000).toLocaleDateString('es-MX', {weekday:'long', day:'numeric'});
-  say((tf[2] > 3600 ? 'La línea se ve en 1 h o menos. ' : '')+(!next ? '' : next.o <= now ? 'Nueva York está abierta y cierra a las '+clock(next.c) : 'Nueva York está cerrada. Abre el '+day+' a las '+clock(next.o)));
+  say((tf[2] > 3600 ? 'Las líneas se ven en 1 h o menos. ' : '')+(!next ? '' : next.o <= now ? 'Nueva York está abierta y cierra a las '+clock(next.c) : 'Nueva York está cerrada. Abre el '+day+' a las '+clock(next.o)));
 };
 nyUi();
 
