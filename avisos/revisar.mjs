@@ -79,16 +79,16 @@ async function main(){
     const r = await req(`${BN}/api/v3/klines?symbol=BTCUSDT&interval=1m&startTime=${from}&endTime=${now-1}&limit=1000`); if (!r.ok) throw Error('Binance '+r.status);
     ({hits, off} = check(dr.v.d, off, (await r.json()).map(k => ({t:k[0], o:+k[1], h:+k[2], l:+k[3], c:+k[4]}))));
   }
-  const key = id => id+':'+crypto.createHash('sha256').update(subs[id].endpoint).digest('hex').slice(0,12), hi = [], dead = [];
+  const key = id => id+':'+crypto.createHash('sha256').update(subs[id].endpoint).digest('hex').slice(0,12), hi = [], dead = []; let sent = 0;
   for (const id of ids){
     const msgs = [...((old.hi || []).includes(key(id)) ? [] : [{t:'hola'}]), ...hits.map(h => ({t:'zona', ...h}))]; let ok = true;
-    for (const m of msgs){ let s = 0; try { s = await push(subs[id], av.v.vapid, m) } catch {} if (s === 404 || s === 410){ dead.push(id); ok = false; break } if (m.t === 'hola' && !(s >= 200 && s < 300)) ok = false; if (!(s >= 200 && s < 300)) console.log('::warning::Un aviso no se pudo entregar') }
+    for (const m of msgs){ let s = 0; try { s = await push(subs[id], av.v.vapid, m) } catch {} if (s === 404 || s === 410){ dead.push(id); ok = false; break } if (m.t === 'hola' && !(s >= 200 && s < 300)) ok = false; if (!(s >= 200 && s < 300)) console.log('::warning::Un aviso no se pudo entregar, código '+s); else sent++ }
     if (ok) hi.push(key(id));
   }
   if (dead.length){ const v = {...av.v, subs:Object.fromEntries(Object.entries(subs).filter(([id]) => !dead.includes(id)))}; await save('avisos.json', v, av.sha, token) }
   const next = {v:1, off, hi}; if (!st.v || JSON.stringify(next) !== JSON.stringify(st.v)) await save('estado.json', next, st.sha, token);
   // GitHub apaga las tareas programadas tras 60 días sin cambios en el repositorio; esto las mantiene activas
   if (new Date(now).getUTCHours() === 0) await gh(`repos/${REPO}/actions/workflows/avisos.yml/enable`, own, {method:'PUT'});
-  console.log('Revisión terminada');
+  console.log(`::notice::Dispositivos registrados: ${ids.length}. Dados de baja: ${dead.length}. Notificaciones enviadas: ${sent}`);
 }
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) main().catch(e => { console.log('::error::'+(/^(GitHub|Binance|Sin)/.test(e.message) ? e.message : 'Error inesperado')); process.exitCode = 1 });

@@ -365,7 +365,7 @@ async function setAlerts(on){
     if (q !== 'granted') return say('Las notificaciones están bloqueadas. Actívalas en los ajustes de la app o del sitio');
     notify('Avisos activados', 'Te avisaré cuando BTC toque tus zonas mientras la app esté abierta', 'inicio');
   }
-  alerts = on; store.set('avisos', on); later(300); lastP = null; armed.clear(); ui(); say(on ? 'Avisos activados para tus zonas y líneas horizontales' : 'Avisos desactivados'); return true;
+  alerts = on; store.set('avisos', on); later(300); lastP = null; armed.clear(); ui(); pushUi(); say(on ? 'Avisos activados para tus zonas y líneas horizontales' : 'Avisos desactivados'); return true;
 }
 
 function setTool(t, tpl = null){ tplNow = tpl; snapped = null; if (t){ panel(false); lookPanel(false) } tool = t; draft = null; if (t){ sel = null; if (hidden) hidden = false } freeze(!!t); $('wrap').classList.toggle('draw', !!t); $('wrap').classList.remove('hit'); ui();
@@ -697,7 +697,7 @@ async function syncNow(){
     let tree = []; try { tree = (await gh(at(`git/trees/${encodeURIComponent(cloud.branch)}?recursive=1`))).tree } catch (e) { if (e.code !== 409) throw e } // 409: repositorio aún vacío
     const files = Object.fromEntries(tree.filter(f => f.type === 'blob').map(f => [f.path, f.sha]));
     await syncDrawings(files); if (me !== cloud) return;
-    try { await syncPush(files) } catch (e) { if (e.code) throw e; cloud.pushErr = String(e.name || 'Error') } if (me !== cloud) return;
+    try { await syncPush(files); cloud.pushErr = '' } catch (e) { if (e instanceof Gh) throw e; cloud.pushErr = String(e.name || 'Error')+': '+String(e.message || '').slice(0,120) } pushUi(); if (me !== cloud) return;
     let changed = false; const byId = new Map(notes.map(n => [n.id, n]));
     await pool(Object.keys(files).filter(p => /^notas\/[a-z0-9]+\.json$/i.test(p)), async p => {
       const id = p.slice(6,-5); if (cloud.sha[p] === files[p] && byId.has(id)) return;
@@ -769,10 +769,21 @@ async function syncDrawings(files){
 }
 function cloudUi(){
   $('c0').hidden = !!cloud; $('c1').hidden = !cloud; $('sb').textContent = cloud ? 'Sincronización' : 'Conectar';
+  pushUi();
   if (!cloud) $('ss').textContent = 'Guardado solo en este dispositivo';
   $('bt').textContent = cloud ? 'Tus notas y dibujos se guardan en tu repositorio privado y en este dispositivo.' : 'Las notas se guardan solo en este dispositivo. Haz una copia de vez en cuando; también sirve para pasarlas a otro.';
 }
-$('sb').onclick = () => { $('cm').textContent = cloud ? $('ss').textContent : ''; $('cd').showModal() };
+function pushUi(){
+  $('pu').hidden = !cloud; if (!cloud) return;
+  $('pu').textContent = 'Avisos con la app cerrada: '+(!alerts ? 'apagados. Enciéndelos con el botón Avisos del gráfico' : cloud.pushErr ? 'no se pudo registrar este dispositivo ('+cloud.pushErr+')' : !cloud.push ? 'registrando este dispositivo' : cloud.rev ? 'este dispositivo está registrado' : 'este dispositivo está registrado, falta la primera revisión');
+}
+$('ptest').onclick = async () => {
+  if (!('Notification' in self)) return void ($('cm').textContent = 'Este navegador no permite notificaciones');
+  const q = await Notification.requestPermission(); if (q !== 'granted') return void ($('cm').textContent = 'El teléfono tiene bloqueadas las notificaciones de esta app');
+  try { const w = await worker; if (!w) throw Error('sin servicio de avisos'); await w.showNotification('Prueba de BTC', {body:'Si ves esto, las notificaciones funcionan', tag:'prueba', renotify:true, icon:'icon-192.png', vibrate:[200,100,200]}); $('cm').textContent = 'Prueba enviada. Debe aparecer ahora mismo' }
+  catch (e) { $('cm').textContent = 'No se pudo mostrar: '+e.message }
+};
+$('sb').onclick = () => { pushUi(); $('cm').textContent = cloud ? $('ss').textContent : ''; $('cd').showModal() };
 document.querySelectorAll('.cx').forEach(b => b.onclick = () => $('cd').close());
 $('cgo').onclick = async () => {
   const token = $('ck').value.trim(); if (!/^[\w]{20,}$/.test(token)) return void ($('cm').textContent = 'Pega la clave completa');
