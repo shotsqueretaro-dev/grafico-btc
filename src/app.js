@@ -6,6 +6,7 @@ const TFS = [['1M','1 mes',2592000],['1w','1 semana',604800],['1d','1 día',8640
 const SOURCES = [
   {rest:'https://data-api.binance.vision/api/v3/', ws:'wss://data-stream.binance.vision/ws/'},
   {rest:'https://api.binance.com/api/v3/', ws:'wss://stream.binance.com:9443/ws/'}];
+const SHORT = ['Mes','Sem','Día','4h','1h','30m','15m','5m','1m'];
 const COLORS = ['#2fb59a','#f0574b','#5aa9f5','#e8c84a','#c98af0','#eef1f3'];
 const PAGE = 1000;
 const store = {
@@ -46,6 +47,10 @@ function applyLook(){
   const {up,down,bg} = look, grid = {color:mix(.07)}, edge = mix(.2);
   chart.applyOptions({layout:{background:{color:bg}, textColor:mix(.72)}, grid:{vertLines:grid, horzLines:grid}, rightPriceScale:{borderColor:edge}, timeScale:{borderColor:edge}});
   series.applyOptions({upColor:up, downColor:down, wickUpColor:up, wickDownColor:down});
+  // toda la app toma los colores del gráfico
+  const root = document.documentElement.style; root.colorScheme = isLight() ? 'light' : 'dark';
+  for (const [k,v] of Object.entries({bg, up, down, ink:ink(), pan:mix(.055), sel:mix(.14), line:mix(.16), dim:mix(.68)})) root.setProperty('--'+k, v);
+  document.querySelector('meta[name=theme-color]').content = bg;
   for (const k of ['up','down','bg']) $('c-'+k).value = look[k]; $('c-ny').value = nyColor();
   for (const b of $('pre').children){ const l = LOOKS[b.dataset.i]; b.setAttribute('aria-pressed', l.up === up && l.down === down && l.bg === bg) }
   dirty = true;
@@ -152,7 +157,7 @@ function closeAt(){ const t = bars[bars.length-1].t; if (tf[0] !== '1M') return 
 setInterval(() => {
   if (!bars.length) return void ($('left').textContent = '');
   let s = Math.max(0, Math.round(closeAt()-Date.now()/1000)); const d = Math.floor(s/86400), p = n => String(n).padStart(2,'0'); s %= 86400;
-  $('left').textContent = 'Cierre de vela en '+(d ? d+' d ' : '')+(d || s >= 3600 ? p(Math.floor(s/3600))+':' : '')+p(Math.floor(s/60)%60)+':'+p(s%60);
+  $('left').textContent = (d ? d+' d ' : '')+(d || s >= 3600 ? p(Math.floor(s/3600))+':' : '')+p(Math.floor(s/60)%60)+':'+p(s%60);
 }, 1000);
 
 /* ---------- Bolsa de Nueva York: 9:30 a 16:00 hora de Nueva York ---------- */
@@ -269,6 +274,7 @@ function render(){
   g.setTransform(r,0,0,r,0,0); g.clearRect(0,0,W,H);
   if (!s) return;
   const P = plot(); $('wrap').style.setProperty('--r', W-P.w+10+'px'); $('wrap').style.setProperty('--b', H-P.h+10+'px'); g.save(); g.beginPath(); g.rect(0,0,P.w,P.h); g.clip();
+  { const v = ts.getVisibleLogicalRange(); $('now').hidden = !v || v.to > bars.length-1 && v.from < bars.length-1 && series.priceScale().options().autoScale }
   paintNy(s, P);
   if (!hidden) for (const d of draft ? [...items, draft] : items) paint(d, P);
   if (snapped && (tool || drag)){
@@ -376,7 +382,7 @@ function finish(){ const d = draft; setTool(''); $('msg').hidden = true; commit(
 
 let tap = null, active = null;
 $('wrap').addEventListener('pointerdown', e => {
-  if (e.button || !bars.length || e.target.closest('#edit,.pn,#big,#hist') || active !== null && active !== e.pointerId) return;
+  if (e.button || !bars.length || e.target.closest('button,#edit,.pn,#hist') || active !== null && active !== e.pointerId) return;
   const q = pos(e); if (!inPlot(q)) return; panel(false); lookPanel(false);
   if (tool){
     active = e.pointerId; const p = magnet(q, e.pointerType !== 'mouse');
@@ -421,7 +427,7 @@ addEventListener('pointerup', up); addEventListener('pointercancel', up);
 
 /* ---------- Controles ---------- */
 function paintTfs(){ for (const b of $('tfs').children) b.setAttribute('aria-pressed', b.dataset.tf === tf[0]) }
-$('tfs').innerHTML = TFS.map(t => `<button data-tf="${t[0]}">${t[1]}</button>`).join('');
+$('tfs').innerHTML = TFS.map((t,i) => `<button data-tf="${t[0]}" aria-label="${t[1]}">${SHORT[i]}</button>`).join('');
 $('tfs').onclick = e => { const b = e.target.closest('button'); if (b && b.dataset.tf !== tf[0]){ if (draft) setTool(''); open(TFS.find(t => t[0] === b.dataset.tf)) } };
 let sub = '';
 function setSub(v){ sub = sub === v ? '' : v; $('e1').hidden = sub !== 'c'; $('e2').hidden = sub !== 't'; $('ec').setAttribute('aria-expanded', sub === 'c'); $('et').setAttribute('aria-expanded', sub === 't') }
@@ -443,7 +449,7 @@ function ui(){
   else if (sub) setSub(sub);
   $('mag').setAttribute('aria-pressed', mag);
   $('alb').setAttribute('aria-pressed', alerts);
-  $('undo').disabled = $('undo2').disabled = !past.length; $('redo').disabled = $('redo2').disabled = !future.length; $('clear').disabled = !items.length;
+  $('undo2').disabled = !past.length; $('redo2').disabled = !future.length; $('clear').disabled = !items.length;
   $('hide').textContent = hidden ? 'Mostrar' : 'Ocultar'; $('hide').setAttribute('aria-pressed', hidden);
 }
 /* ---------- Apartado de dibujos ---------- */
@@ -476,7 +482,8 @@ function goTo(id){
   }
   series.applyOptions({}); dirty = true;
 }
-$('open').onclick = () => { if (tool) setTool(''); lookPanel(false); panel($('panel').hidden) };
+$('pc').onclick = () => panel(false);
+$('open').onclick = async () => { if (!$('diary').hidden) await tab(false); if (tool) setTool(''); lookPanel(false); panel($('panel').hidden) };
 
 /* ---------- Ampliar ---------- */
 let big = false;
@@ -515,7 +522,7 @@ $('name').onchange = e => { const d = items.find(i => i.id === e.target.dataset.
 $('name').onkeydown = e => { if (e.key === 'Enter') e.target.blur() };
 function del(){ if (!sel) return; if (items.find(i => i.id === sel)?.lock) return say('Está bloqueado. Desbloquéalo para borrarlo'); commit(copy(items)); items = items.filter(i => i.id !== sel); sel = null; save() }
 $('del').onclick = del;
-$('undo').onclick = $('undo2').onclick = () => step(past, future); $('redo').onclick = $('redo2').onclick = () => step(future, past);
+$('undo2').onclick = () => step(past, future); $('redo2').onclick = () => step(future, past);
 $('hide').onclick = () => { hidden = !hidden; if (hidden) setTool(''); sel = null; ui() };
 $('clear').onclick = () => { if (items.every(d => d.lock)) return say('Todos los dibujos están bloqueados'); commit(copy(items)); items = items.filter(d => d.lock); sel = null; save(); say(items.length ? 'Dibujos borrados. Los bloqueados siguen ahí' : 'Dibujos borrados. Puedes recuperarlos con Deshacer'); focus = [] };
 $('now').onclick = () => { focus = []; ts.scrollToRealTime(); series.priceScale().applyOptions({autoScale:true}) };
@@ -581,7 +588,7 @@ async function snap(){
   notes.push(n); cur = n; navigator.storage?.persist?.().catch(() => {});
   $('nx').value = ''; $('nr').replaceChildren(marker(n)); URL.revokeObjectURL($('ni').src); $('ni').src = URL.createObjectURL(n.img); $('nd').showModal();
 }
-$('shot').onclick = snap;
+$('shot').onclick = async () => { if (!$('diary').hidden) await tab(false); snap() };
 $('ns').onclick = async () => { cur.text = $('nx').value.trim(); cur.mod = Date.now(); if (await keep(cur)){ $('nd').close(); say('Nota guardada en Day trading') } };
 $('nl').onclick = () => $('nd').close();
 // Si la ventana se cierra de otra forma, lo escrito tampoco se pierde.
@@ -626,9 +633,9 @@ function draw(){
 }
 async function tab(d){
   if (d){ setTool(''); panel(false); lookPanel(false); await ready; shown = 40; draw() } else document.activeElement?.blur();
-  $('diary').hidden = !d; $('bars').inert = $('wrap').inert = d; $('td').setAttribute('aria-pressed', d); $('tc').setAttribute('aria-pressed', !d);
+  $('diary').hidden = !d; $('wrap').inert = d; document.body.classList.toggle('diary', d); $('td').setAttribute('aria-pressed', d); $('tc').setAttribute('aria-pressed', !d);
 }
-$('tc').onclick = () => tab(false); $('td').onclick = () => tab(true);
+$('tc').onclick = () => { panel(false); lookPanel(false); tab(false) }; $('td').onclick = () => tab(true);
 $('q').oninput = () => { shown = 40; draw() }; $('more').onclick = () => { shown += 40; draw() };
 let adding = false;
 $('add').onclick = async e => { if (adding) return; adding = true; e.currentTarget.blur(); try { await addNote() } finally { setTimeout(() => adding = false, 500) } };
@@ -775,7 +782,7 @@ function cloudUi(){
 }
 function pushUi(){
   $('pu').hidden = !cloud; if (!cloud) return;
-  $('pu').textContent = 'Avisos con la app cerrada: '+(!alerts ? 'apagados. Enciéndelos con el botón Avisos del gráfico' : cloud.pushErr ? 'no se pudo registrar este dispositivo ('+cloud.pushErr+')' : !cloud.push ? 'registrando este dispositivo' : cloud.rev ? 'este dispositivo está registrado' : 'este dispositivo está registrado, falta la primera revisión');
+  $('pu').textContent = 'Avisos con la app cerrada: '+(!alerts ? 'apagados. Enciéndelos en Ajustes' : cloud.pushErr ? 'no se pudo registrar este dispositivo ('+cloud.pushErr+')' : !cloud.push ? 'registrando este dispositivo' : cloud.rev ? 'este dispositivo está registrado' : 'este dispositivo está registrado, falta la primera revisión');
 }
 $('ptest').onclick = async () => {
   if (!('Notification' in self)) return void ($('cm').textContent = 'Este navegador no permite notificaciones');
@@ -783,6 +790,7 @@ $('ptest').onclick = async () => {
   try { const w = await worker; if (!w) throw Error('sin servicio de avisos'); await w.showNotification('Prueba de BTC', {body:'Si ves esto, las notificaciones funcionan', tag:'prueba', renotify:true, icon:'icon-192.png', vibrate:[200,100,200]}); $('cm').textContent = 'Prueba enviada. Debe aparecer ahora mismo' }
   catch (e) { $('cm').textContent = 'No se pudo mostrar: '+e.message }
 };
+$('sb2').onclick = () => $('sb').click();
 $('sb').onclick = () => { pushUi(); $('cm').textContent = cloud ? $('ss').textContent : ''; $('cd').showModal() };
 document.querySelectorAll('.cx').forEach(b => b.onclick = () => $('cd').close());
 $('cgo').onclick = async () => {
