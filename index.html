@@ -515,7 +515,8 @@ async function watch(p){
   if (!alerts){ lastP = null; armed.clear(); return } if (filling) return;
   const now = Date.now(), from = lastAt; let lo = p, hi = p;
   if (lastP !== null){ lo = Math.min(p, lastP); hi = Math.max(p, lastP);
-    if (now-from > 90000){ // la app estuvo pausada: se revisan las velas de ese rato
+    if (now-from > 90000 && cloud?.rev){ armed.clear(); lo = hi = p } // de ese rato ya se encargó el revisor de GitHub
+    else if (now-from > 90000){ // la app estuvo pausada: se revisan las velas de ese rato
       filling = true; const m = now-from > 9e5*60 ? '1h' : '1m';
       try { for (const k of await api(`klines?symbol=BTCUSDT&interval=${m}&startTime=${from}&limit=1000`)){ lo = Math.min(lo, +k[3]); hi = Math.max(hi, +k[2]) } } catch { filling = false; return }
       filling = false } }
@@ -526,9 +527,9 @@ async function setAlerts(on){
     if (!('Notification' in self)) return say('Este navegador no permite notificaciones. Instala la app o usa Chrome');
     const q = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
     if (q !== 'granted') return say('Las notificaciones están bloqueadas. Actívalas en los ajustes de la app o del sitio');
-    notify('Avisos activados', 'Te avisaré cuando BTC toque tus zonas, con la app abierta', 'inicio');
+    notify('Avisos activados', 'Te avisaré cuando BTC toque tus zonas mientras la app esté abierta', 'inicio');
   }
-  alerts = on; store.set('avisos', on); lastP = null; armed.clear(); ui(); say(on ? 'Avisos activados para tus zonas y líneas horizontales' : 'Avisos desactivados'); return true;
+  alerts = on; store.set('avisos', on); later(300); lastP = null; armed.clear(); ui(); say(on ? 'Avisos activados para tus zonas y líneas horizontales' : 'Avisos desactivados'); return true;
 }
 
 function setTool(t, tpl = null){ tplNow = tpl; snapped = null; if (t){ panel(false); lookPanel(false) } tool = t; draft = null; if (t){ sel = null; if (hidden) hidden = false } freeze(!!t); $('wrap').classList.toggle('draw', !!t); $('wrap').classList.remove('hit'); ui();
@@ -860,6 +861,7 @@ async function syncNow(){
     let tree = []; try { tree = (await gh(at(`git/trees/${encodeURIComponent(cloud.branch)}?recursive=1`))).tree } catch (e) { if (e.code !== 409) throw e } // 409: repositorio aún vacío
     const files = Object.fromEntries(tree.filter(f => f.type === 'blob').map(f => [f.path, f.sha]));
     await syncDrawings(files); if (me !== cloud) return;
+    try { await syncPush(files) } catch (e) { if (e.code) throw e; cloud.pushErr = String(e.name || 'Error') } if (me !== cloud) return;
     let changed = false; const byId = new Map(notes.map(n => [n.id, n]));
     await pool(Object.keys(files).filter(p => /^notas\/[a-z0-9]+\.json$/i.test(p)), async p => {
       const id = p.slice(6,-5); if (cloud.sha[p] === files[p] && byId.has(id)) return;
@@ -890,6 +892,23 @@ async function syncNow(){
     syncText('Sincronizado a las '+hour(Date.now()));
   } catch (e) { if (me === cloud){ syncText(why(e)); if (e.code === 409 || e.code === 422) again = true } }
   finally { busy = false; if (again){ again = false; later(4000) } }
+}
+// Registra este dispositivo para recibir avisos con la app cerrada. avisos.json vive en el repositorio privado.
+let dev = store.get('dev', ''); if (!dev){ dev = Math.random().toString(36).slice(2,10); store.set('dev', dev) }
+const b64u = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+async function syncPush(files){
+  const p = 'avisos.json', w = await worker; cloud.rev = !!files['estado.json']; if (!w?.pushManager || !alerts && !cloud.push) return;
+  if (cloud.push && alerts && cloud.pushSha === files[p] && (await w.pushManager.getSubscription())?.endpoint === cloud.push) return;
+  const v = files[p] ? JSON.parse(await (await readBlob(files[p])).text()) : {v:1, subs:{}}; v.subs ||= {};
+  let sub = await w.pushManager.getSubscription();
+  if (!alerts){ if (sub) await sub.unsubscribe(); if (v.subs[dev]){ delete v.subs[dev]; await putFile(files, p, asJson(v)) } cloud.push = ''; return }
+  if (!v.vapid){ const k = await crypto.subtle.generateKey({name:'ECDSA', namedCurve:'P-256'}, true, ['sign','verify']), j = await crypto.subtle.exportKey('jwk', k.privateKey);
+    v.vapid = {pub:b64u(await crypto.subtle.exportKey('raw', k.publicKey)), priv:{kty:j.kty, crv:j.crv, x:j.x, y:j.y, d:j.d}} }
+  if (sub && b64u(sub.options.applicationServerKey) !== v.vapid.pub){ await sub.unsubscribe(); sub = null }
+  sub ||= await w.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:v.vapid.pub});
+  const j = sub.toJSON(), mine = {endpoint:j.endpoint, keys:{p256dh:j.keys.p256dh, auth:j.keys.auth}};
+  if (JSON.stringify(v.subs[dev]) !== JSON.stringify(mine)){ v.subs[dev] = mine; await putFile(files, p, asJson(v)) }
+  cloud.push = j.endpoint; cloud.pushSha = files[p];
 }
 async function syncDrawings(files){
   const p = 'dibujos.json'; let theirs = null;
