@@ -38,29 +38,86 @@ nav button{flex:none}
 .sw{width:36px;min-height:36px;padding:0;display:grid;place-items:center}
 .sw i{width:20px;height:20px;border-radius:50%;background:var(--c)}
 .sw[aria-pressed=true]{background:var(--line)}.sw[aria-pressed=true] i{outline:2px solid var(--ink);outline-offset:2px}
-#msg{position:absolute;z-index:6;bottom:44px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:8px;font-size:14px;width:max-content;max-width:calc(100% - 32px);text-align:center;pointer-events:none}
+#msg{position:absolute;z-index:6;bottom:92px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:8px;font-size:14px;width:max-content;max-width:calc(100% - 32px);text-align:center;pointer-events:none}
+button svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pn{position:absolute;z-index:8;top:10px;left:10px;width:min(330px,calc(100% - 20px));max-height:calc(100% - 20px);overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;background:var(--pan);border:1px solid var(--line);border-radius:10px;padding:12px}
+.pn h2{font-size:14px;color:var(--dim);font-weight:600}
+#pre{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:8px}
+#pre button{display:flex;align-items:end;justify-content:center;gap:5px;height:52px;padding:9px;background:var(--b)!important;border:1px solid var(--line)}#pre button[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:1px}
+#pre i{width:9px;border-radius:2px}#pre i:first-child{height:32px;background:var(--u)}#pre i:last-child{height:22px;background:var(--d)}
+#look label{display:flex;align-items:center;justify-content:space-between;min-height:48px;border-top:1px solid var(--line);cursor:pointer}
+#look input{width:64px;height:36px;padding:2px;background:var(--bg);border:1px solid var(--line);border-radius:6px;cursor:pointer}
+#kinds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:14px}
+#kinds button{display:grid;justify-items:center;gap:3px;padding:8px 2px;border:1px solid var(--line)}#kinds svg{width:28px;height:20px}
+.pn button:not([aria-pressed=true]):hover{background:var(--line)}
+ul{list-style:none;margin:0;padding:0}li{display:flex;border-top:1px solid var(--line)}
+.pick{flex:1;display:grid;grid-template-columns:14px minmax(0,1fr);column-gap:10px;align-items:center;text-align:left;padding:7px 6px;min-height:50px}
+.pick i{width:14px;height:14px;border-radius:4px;background:var(--c)}.pick b,.pick span{overflow:hidden;text-overflow:ellipsis}.pick b{font-weight:600}
+.pick span{grid-column:2;color:var(--dim);font-size:13px;font-variant-numeric:tabular-nums}
+.pick[aria-current=true]{background:var(--line)}
+#none{margin:0;color:var(--dim)}
+#big{position:absolute;z-index:6;right:var(--r,80px);bottom:var(--b,40px);width:46px;height:46px;padding:0;display:grid;place-items:center;background:var(--pan);border:1px solid var(--line)}
+#big:hover{background:var(--line)}#big svg{width:24px;height:24px}
+.big header{display:none}.big #bars{display:flex;overflow-x:auto;scrollbar-width:none;flex:none}.big nav{overflow:visible;border:0;padding-block:0}
+#views{position:relative;flex:1;display:flex;flex-direction:column;min-height:0}
+#tabs{border:0;gap:6px;padding:8px 12px 2px}#tabs button{flex:1;max-width:220px;border:1px solid var(--line)}.big #tabs{display:none}
+#diary{position:absolute;inset:0;z-index:20;background:var(--bg);border-top:1px solid var(--line);overflow-y:auto;overscroll-behavior:contain}
+#dw{max-width:820px;margin:auto;padding:14px 16px 40px}
+#dh{display:flex;gap:8px}#q{flex:1;height:44px;background:var(--pan);border:1px solid var(--line);border-radius:6px;padding:0 12px;font-size:16px}
+#add,#more,#ns{background:var(--ink);color:var(--bg);font-weight:600;min-height:44px}#more{display:block;margin:24px auto 0}
+.day{font-size:20px;margin:26px 0 10px;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px}.day span{font-size:14px;font-weight:400;color:var(--dim)}
+article{background:var(--pan);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+.meta{display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px;font-variant-numeric:tabular-nums}.meta b{font-size:17px}.meta span{color:var(--dim);font-size:14px}.meta .ac{margin-left:auto;display:flex}
+.pic{display:block;width:100%;padding:0;min-height:0;margin:6px 0 10px}.pic img{display:block;width:100%;max-height:420px;object-fit:contain;border-radius:6px;background:var(--bg)}
+article textarea,#nx{font:16px/1.5 inherit;font-family:inherit;height:auto;min-height:84px;field-sizing:content;max-height:none}
+.nada{color:var(--dim);max-width:44ch;margin:36px auto;text-align:center}
+#bk{border-top:1px solid var(--line);margin-top:32px;padding-top:16px;color:var(--dim);font-size:14px}#bk p{margin:0}#bk button{color:var(--ink)}
+#ni{display:block;width:100%;max-height:38vh;object-fit:contain;margin:8px 0 10px;border-radius:6px}#nx{height:100px;max-height:30vh}
+#full{width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;border:0;border-radius:0;padding:0;background:#0c0e10}#fc{width:100%;height:100%;padding:0;border-radius:0}#fi{width:100%;height:100%;object-fit:contain}
 dialog{background:var(--pan);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:18px;width:min(440px,calc(100% - 32px))}
 dialog::backdrop{background:#000a}
 h2{font-size:18px;margin:0 0 6px}dialog p{margin:0 0 12px;color:var(--dim)}
 textarea{width:100%;height:110px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:9px;font:16px/1.4 ui-monospace,monospace;resize:none}
-.row{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.row button{border:1px solid var(--line)}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.row button{padding-inline:10px;border:1px solid var(--line)}
 @media(max-height:460px){header{padding:3px 16px}#price{font-size:20px}nav{padding-block:0}nav button{min-height:36px}}
 </style></head><body>
+<nav id="tabs" aria-label="Secciones"><button id="tc" aria-pressed="true">Gráfico</button><button id="td" aria-pressed="false">Day trading</button></nav>
 <header><h1>Bitcoin, BTC/USDT</h1><span id="price">–</span><span id="chg"></span><span id="left"></span><span id="st" role="status">Conectando</span></header>
-<nav id="tfs" aria-label="Temporalidad"></nav>
-<nav aria-label="Dibujo">
-<button data-tool="" title="Mover y seleccionar (Esc)">Mover</button>
-<button data-tool="zone" title="Zona (Z)">Zona</button>
-<button data-tool="line" title="Línea (L)">Línea</button>
-<button data-tool="hline" title="Línea horizontal (H)">Horizontal</button>
+<div id="views"><div id="bars"><nav id="tfs" aria-label="Temporalidad"></nav>
+<nav aria-label="Herramientas">
+<button id="open" aria-expanded="false" aria-controls="panel">Dibujos</button><button id="shot">Captura</button><button data-tool="" hidden>Cancelar</button>
 <span class="gap"></span>
 <button id="undo" title="Ctrl+Z">Deshacer</button><button id="redo" title="Ctrl+Y">Rehacer</button>
-<button id="hide">Ocultar</button><button id="clear">Borrar todo</button>
-<span class="gap"></span><button id="pass">Pasar dibujos</button><button id="now">Ir al precio actual</button>
-</nav>
+<span class="gap"></span><button id="now">Ir al precio actual</button><button id="lookb" aria-expanded="false" aria-controls="look">Colores</button>
+</nav></div>
 <main id="wrap"><div id="chart"></div><canvas id="ov"></canvas>
 <div id="edit" hidden><span id="sws" style="display:flex"></span><input id="name" maxlength="40" placeholder="Nombre" aria-label="Nombre del dibujo"><button id="del">Borrar</button></div>
-<div id="msg" hidden></div></main>
+<section id="panel" class="pn" aria-label="Dibujos" hidden>
+<h2>Nuevo dibujo</h2>
+<div id="kinds">
+<button data-tool="zone" title="Zona (Z)"><svg viewBox="0 0 28 20"><path d="M3 4h22v12H3z" fill="currentColor" fill-opacity=".25"/></svg>Zona</button>
+<button data-tool="line" title="Línea (L)"><svg viewBox="0 0 28 20"><path d="M3 17 25 3"/></svg>Línea</button>
+<button data-tool="hline" title="Línea horizontal (H)"><svg viewBox="0 0 28 20"><path d="M2 10h24"/></svg>Horizontal</button></div>
+<h2>En el gráfico</h2><ul id="list"></ul><p id="none">Todavía no hay dibujos.</p>
+<div class="row"><button id="hide">Ocultar</button><button id="clear">Borrar todo</button><button id="pass">Pasar dibujos</button></div>
+</section>
+<section id="look" class="pn" aria-label="Colores del gráfico" hidden>
+<div id="pre"></div>
+<label>Velas que suben<input type="color" id="c-up"></label><label>Velas que bajan<input type="color" id="c-down"></label><label>Fondo<input type="color" id="c-bg"></label>
+<div class="row"><button id="lr">Restablecer</button><button id="lc">Cerrar</button></div></section>
+<button id="big" aria-label="Ampliar gráfico" title="Ampliar gráfico"><svg viewBox="0 0 24 24"><path id="bigp"/></svg></button>
+</main>
+<section id="diary" aria-label="Day trading" hidden><div id="dw">
+<div id="dh"><input id="q" type="search" placeholder="Buscar en tus notas" aria-label="Buscar en tus notas"><button id="add">Nueva nota</button></div>
+<div id="days"></div><button id="more" hidden>Ver anteriores</button>
+<div id="bk"><p>Las notas se guardan solo en este dispositivo. Haz una copia de vez en cuando; también sirve para pasarlas a otro.</p>
+<div class="row"><button id="exp">Guardar copia</button><button id="imp">Cargar copia</button><input id="file" type="file" accept=".json,application/json" hidden></div></div>
+</div></section>
+<div id="msg" role="status" hidden></div></div>
+<dialog id="nd" aria-labelledby="nt"><h2 id="nt">Captura guardada en Day trading</h2><img id="ni" alt="Captura del gráfico">
+<textarea id="nx" placeholder="¿Qué pasó? Por qué entraste, qué viste, qué aprendiste" aria-label="Nota de la captura"></textarea>
+<div class="row"><button id="ns">Guardar nota</button><button id="nl">Escribir después</button></div></dialog>
+<dialog id="full" aria-label="Captura ampliada"><button id="fc" aria-label="Cerrar captura"><img id="fi" alt="Captura del gráfico"></button></dialog>
 <dialog id="dlg" aria-labelledby="dt"><h2 id="dt">Pasar dibujos a otro dispositivo</h2>
 <p>Copia este código y envíatelo. En el otro dispositivo abre esta ventana, pégalo aquí y pulsa Cargar.</p>
 <textarea id="code" aria-label="Código de los dibujos" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
@@ -92,6 +149,7 @@ let msgT;
 function say(t){ $('msg').textContent = t; $('msg').hidden = false; clearTimeout(msgT); msgT = setTimeout(() => $('msg').hidden = true, 3500) }
 
 /* ---------- Gráfico ---------- */
+let focus = [];
 const chart = LightweightCharts.createChart($('chart'), {
   autoSize:true,
   layout:{background:{color:'#16191c'}, textColor:'#a3adb6', fontSize:12},
@@ -100,8 +158,40 @@ const chart = LightweightCharts.createChart($('chart'), {
   rightPriceScale:{borderColor:'#343b42'},
   timeScale:{borderColor:'#343b42', rightOffset:12, timeVisible:true, secondsVisible:false},
   localization:{locale:'es-MX', priceFormatter:money}});
-const series = chart.addCandlestickSeries({upColor:'#2fb59a', downColor:'#f0574b', borderVisible:false, wickUpColor:'#2fb59a', wickDownColor:'#f0574b'});
+const series = chart.addCandlestickSeries({upColor:'#2fb59a', downColor:'#f0574b', borderVisible:false, wickUpColor:'#2fb59a', wickDownColor:'#f0574b',
+  // al elegir un dibujo de la lista, la escala de precio se abre hasta incluirlo
+  autoscaleInfoProvider:orig => { const o = orig(); if (!focus.length) return o; const v = o?.priceRange ? [o.priceRange.minValue,o.priceRange.maxValue] : [];
+    return {...o, priceRange:{minValue:Math.min(...focus,...v), maxValue:Math.max(...focus,...v)}} }});
 const ts = chart.timeScale();
+
+/* ---------- Colores ---------- */
+const LOOKS = [['Clásico','#2fb59a','#f0574b','#16191c'],['Fondo blanco','#16917a','#d93a30','#ffffff'],['Azul y naranja','#4c9df0','#f08a3c','#101316'],['Blanco y gris','#f2f4f5','#737d86','#000000']]
+  .map(([name,up,down,bg]) => ({name,up,down,bg}));
+const hex = /^#[0-9a-f]{6}$/i;
+let look = store.get('look', null); if (!look || ![look.up,look.down,look.bg].every(c => hex.test(c))) look = {...LOOKS[0]};
+const rgb = c => [1,3,5].map(i => parseInt(c.slice(i,i+2),16));
+// textos y cuadrícula se calculan a partir del fondo para que siempre se lean
+const isLight = () => { const [a,b,c] = rgb(look.bg).map(v => (v/255)**2.2); return .2126*a+.7152*b+.0722*c > .2 };
+const ink = () => isLight() ? '#14181b' : '#eef1f3';
+const mix = k => { const a = rgb(look.bg), b = rgb(ink()); return '#'+a.map((v,i) => Math.round(v+(b[i]-v)*k).toString(16).padStart(2,'0')).join('') };
+function applyLook(){
+  const {up,down,bg} = look, grid = {color:mix(.07)}, edge = mix(.2);
+  chart.applyOptions({layout:{background:{color:bg}, textColor:mix(.72)}, grid:{vertLines:grid, horzLines:grid}, rightPriceScale:{borderColor:edge}, timeScale:{borderColor:edge}});
+  series.applyOptions({upColor:up, downColor:down, wickUpColor:up, wickDownColor:down});
+  for (const k of ['up','down','bg']) $('c-'+k).value = look[k];
+  for (const b of $('pre').children){ const l = LOOKS[b.dataset.i]; b.setAttribute('aria-pressed', l.up === up && l.down === down && l.bg === bg) }
+  dirty = true;
+}
+let dirty = true;
+function setLook(l){ look = {up:l.up, down:l.down, bg:l.bg}; store.set('look', look); applyLook() }
+$('pre').innerHTML = LOOKS.map((l,i) => `<button data-i="${i}" aria-label="${l.name}" title="${l.name}" style="--u:${l.up};--d:${l.down};--b:${l.bg}"><i></i><i></i></button>`).join('');
+$('pre').onclick = e => { const b = e.target.closest('button'); if (b) setLook(LOOKS[b.dataset.i]) };
+for (const k of ['up','down','bg']) $('c-'+k).oninput = e => setLook({...look, [k]:e.target.value});
+$('lr').onclick = () => setLook(LOOKS[0]);
+function lookPanel(on){ $('look').hidden = !on; $('lookb').setAttribute('aria-expanded', on); $('lookb').setAttribute('aria-pressed', on) }
+$('lookb').onclick = () => { const on = $('look').hidden; setTool(''); panel(false); sel = null; ui(); lookPanel(on) };
+$('lc').onclick = () => lookPanel(false);
+applyLook();
 
 let tf = TFS.find(x => x[0] === store.get('tf','1h')) || TFS[4];
 let bars = [], run = 0, src = 0, ws = null, lastMsg = 0, loadingOld = false, noOlder = false, syncing = false;
@@ -126,7 +216,7 @@ function status(cls, t){ $('st').className = cls; $('st').textContent = t }
 
 async function open(next){
   tf = next; store.set('tf', tf[0]); const me = ++run;
-  closeWs(); bars = []; noOlder = loadingOld = syncing = false; off = shift(); series.setData([]); header(); paintTfs();
+  closeWs(); focus = []; bars = []; noOlder = loadingOld = syncing = false; off = shift(); series.setData([]); header(); paintTfs();
   status('mid','Cargando');
   try {
     const a = await klines(PAGE); if (me !== run) return;
@@ -197,7 +287,7 @@ setInterval(() => {
 }, 1000);
 
 /* ---------- Dibujos: se guardan por fecha real y precio, así valen en todas las temporalidades ---------- */
-let items = store.get('items', []), past = [], future = [], tool = '', sel = null, draft = null, drag = null, hidden = false, dirty = true;
+let items = store.get('items', []), past = [], future = [], tool = '', sel = null, draft = null, drag = null, hidden = false;
 let color = store.get('color', COLORS[0]);
 const copy = x => JSON.parse(JSON.stringify(x));
 function commit(before){ past.push(before); if (past.length > 100) past.shift(); future = []; save() }
@@ -224,21 +314,21 @@ const plot = () => ({w:ts.width(), h:$('wrap').clientHeight-ts.height()});
 
 const cv = $('ov'), g = cv.getContext('2d');
 let sig = '';
-function frame(){
-  requestAnimationFrame(frame);
+function frame(){ requestAnimationFrame(frame); render() }
+function render(){
   const W = $('wrap').clientWidth, H = $('wrap').clientHeight, s = bars.length ? scale() : null, r = devicePixelRatio || 1;
   const k = [W,H,r,bars.length,tf[0],s?.x0,s?.w,s && series.coordinateToPrice(0),s && series.coordinateToPrice(H)].join();
   if (k === sig && !dirty) return; sig = k; dirty = false;
   if (cv.width !== Math.round(W*r) || cv.height !== Math.round(H*r)){ cv.width = Math.round(W*r); cv.height = Math.round(H*r); cv.style.width = W+'px'; cv.style.height = H+'px' }
   g.setTransform(r,0,0,r,0,0); g.clearRect(0,0,W,H);
-  if (!s || hidden) return;
-  const P = plot(); g.save(); g.beginPath(); g.rect(0,0,P.w,P.h); g.clip();
-  for (const d of draft ? [...items, draft] : items) paint(d, P);
+  if (!s) return;
+  const P = plot(); $('wrap').style.setProperty('--r', W-P.w+10+'px'); $('wrap').style.setProperty('--b', H-P.h+10+'px'); g.save(); g.beginPath(); g.rect(0,0,P.w,P.h); g.clip();
+  if (!hidden) for (const d of draft ? [...items, draft] : items) paint(d, P);
   g.restore();
 }
 function paint(d, P){
   const a = px(d.a), b = d.b && px(d.b), on = d.id === sel; if (a.y === null || b && b.y === null) return;
-  g.strokeStyle = g.fillStyle = d.color; g.lineWidth = on ? 2.5 : 1.75; g.font = '600 13px Inter,system-ui,sans-serif';
+  const col = d.color === '#eef1f3' ? ink() : d.color; g.strokeStyle = g.fillStyle = col; g.lineWidth = on ? 2.5 : 1.75; g.font = '600 13px Inter,system-ui,sans-serif';
   let lx, ly;
   if (d.type === 'zone'){
     const x = Math.min(a.x,b.x), y = Math.min(a.y,b.y), w = Math.abs(a.x-b.x), h = Math.abs(a.y-b.y);
@@ -252,7 +342,7 @@ function paint(d, P){
     const t = money(d.a.p); g.fillText(t, P.w-g.measureText(t).width-8, a.y-6); lx = 8; ly = a.y-6;
   }
   if (d.name) g.fillText(d.name, lx, ly);
-  if (on) for (const h of handles(d)){ g.beginPath(); g.arc(h.x,h.y,5.5,0,7); g.fillStyle = '#16191c'; g.fill(); g.lineWidth = 2; g.stroke() }
+  if (on) for (const h of handles(d)){ g.beginPath(); g.arc(h.x,h.y,5.5,0,7); g.fillStyle = look.bg; g.fill(); g.lineWidth = 2; g.stroke() }
 }
 function handles(d){
   if (d.type === 'hline') return [];
@@ -282,7 +372,7 @@ function hit(x, y, touch){
   return null;
 }
 const freeze = f => chart.applyOptions({handleScroll:!f, handleScale:!f});
-function setTool(t){ tool = t; draft = null; if (t){ sel = null; if (hidden) hidden = false } freeze(!!t); $('wrap').classList.toggle('draw', !!t); $('wrap').classList.remove('hit'); ui();
+function setTool(t){ if (t){ panel(false); lookPanel(false) } tool = t; draft = null; if (t){ sel = null; if (hidden) hidden = false } freeze(!!t); $('wrap').classList.toggle('draw', !!t); $('wrap').classList.remove('hit'); ui();
   if (t) say(t === 'hline' ? 'Toca el precio donde quieres la línea' : t === 'zone' ? 'Arrastra de una esquina a la otra' : 'Arrastra del inicio al final de la línea') }
 const pos = e => { const r = $('wrap').getBoundingClientRect(); return {x:e.clientX-r.left, y:e.clientY-r.top} };
 const inPlot = q => { const P = plot(); return q.x >= 0 && q.y >= 0 && q.x < P.w && q.y < P.h };
@@ -290,8 +380,8 @@ function finish(){ const d = draft; setTool(''); $('msg').hidden = true; commit(
 
 let tap = null, active = null;
 $('wrap').addEventListener('pointerdown', e => {
-  if (e.button || !bars.length || e.target.closest('#edit') || active !== null && active !== e.pointerId) return;
-  const q = pos(e); if (!inPlot(q)) return; const p = pt(q.x,q.y);
+  if (e.button || !bars.length || e.target.closest('#edit,.pn,#big') || active !== null && active !== e.pointerId) return;
+  const q = pos(e); if (!inPlot(q)) return; const p = pt(q.x,q.y); panel(false); lookPanel(false);
   if (tool){
     active = e.pointerId;
     if (draft){ draft.b = p; draft.second = true }
@@ -339,13 +429,54 @@ const tools = [...document.querySelectorAll('[data-tool]')];
 tools.forEach(b => b.onclick = () => setTool(b.dataset.tool));
 function ui(){
   dirty = true; const d = items.find(i => i.id === sel); if (!d) sel = null;
-  tools.forEach(b => b.setAttribute('aria-pressed', b.dataset.tool === tool));
+  tools.forEach(b => b.dataset.tool ? b.setAttribute('aria-pressed', b.dataset.tool === tool) : b.hidden = !tool);
+  $('edit').inert = !$('panel').hidden; list();
   $('edit').hidden = !d || hidden;
   if (d){ if (document.activeElement !== $('name') || $('name').dataset.id !== d.id) $('name').value = d.name; $('name').dataset.id = d.id;
     for (const s of $('sws').children) s.setAttribute('aria-pressed', s.dataset.c === d.color) }
   $('undo').disabled = !past.length; $('redo').disabled = !future.length; $('clear').disabled = !items.length;
   $('hide').textContent = hidden ? 'Mostrar' : 'Ocultar'; $('hide').setAttribute('aria-pressed', hidden);
 }
+/* ---------- Apartado de dibujos ---------- */
+const KIND = {zone:'Zona', line:'Línea', hline:'Horizontal'};
+function panel(on){ if ($('panel').hidden === !on) return; $('panel').hidden = !on; $('open').setAttribute('aria-expanded', on); $('open').setAttribute('aria-pressed', on); ui() }
+function list(){
+  if ($('panel').hidden) return; $('none').hidden = !!items.length;
+  $('list').replaceChildren(...[...items].reverse().map(d => {
+    const li = document.createElement('li'), b = document.createElement('button'), x = document.createElement('button'), n = document.createElement('b'), v = document.createElement('span'), t = d.name || KIND[d.type];
+    b.className = 'pick'; b.dataset.id = d.id; b.style.setProperty('--c', d.color); b.setAttribute('aria-current', d.id === sel);
+    n.textContent = t; v.textContent = (d.name ? KIND[d.type]+', ' : '')+(d.b ? money(Math.min(d.a.p,d.b.p))+' a '+money(Math.max(d.a.p,d.b.p)) : money(d.a.p));
+    b.append(document.createElement('i'), n, v); b.onclick = () => goTo(d.id);
+    x.textContent = 'Borrar'; x.setAttribute('aria-label', 'Borrar '+t); x.style.alignSelf = 'center'; x.onclick = () => { sel = d.id; del() };
+    li.append(b, x); return li }));
+}
+function goTo(id){
+  const d = items.find(i => i.id === id); setTool(''); hidden = false; sel = id; panel(false); ui(); if (!d || !bars.length) return;
+  focus = d.b ? [d.a.p,d.b.p] : [d.a.p]; series.priceScale().applyOptions({autoScale:true});
+  const v = ts.getVisibleLogicalRange();
+  if (d.b && v){
+    const a = timeToIdx(Math.min(d.a.t,d.b.t)), b = timeToIdx(Math.max(d.a.t,d.b.t)), w = v.to-v.from;
+    if (b < 0) say('Este dibujo es anterior a las velas cargadas. Prueba una temporalidad mayor');
+    else if (a < v.from || b > v.to){ const h = Math.min(Math.max(w, (b-a)*1.3), 1500)/2, m = (a+b)/2; ts.setVisibleLogicalRange({from:m-h, to:m+h}) }
+  }
+  series.applyOptions({}); dirty = true;
+}
+$('open').onclick = () => { if (tool) setTool(''); lookPanel(false); panel($('panel').hidden) };
+
+/* ---------- Ampliar ---------- */
+let big = false;
+function setBig(on){ big = on; document.body.classList.toggle('big', on); $('bigp').setAttribute('d', on ? 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5' : 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5');
+  const t = on ? 'Salir de pantalla ampliada' : 'Ampliar gráfico'; $('big').title = t; $('big').setAttribute('aria-label', t); dirty = true }
+$('big').onclick = async () => {
+  const on = !big; setBig(on);
+  if (!on){ try { screen.orientation.unlock() } catch {} if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); return }
+  // Android gira solo; el iPhone no permite que una página gire la pantalla.
+  try { await document.documentElement.requestFullscreen({navigationUI:'hide'}) } catch {}
+  try { await screen.orientation.lock('landscape') } catch {}
+  setTimeout(() => { if (big && innerHeight > innerWidth && matchMedia('(pointer:coarse)').matches) say('Gira el teléfono para verlo en horizontal') }, 500);
+};
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && big) setBig(false) });
+setBig(false);
 $('sws').onclick = e => { const b = e.target.closest('button'), d = items.find(i => i.id === sel); if (!b || !d) return; commit(copy(items)); d.color = color = b.dataset.c; store.set('color', color); save() };
 $('name').onchange = e => { const d = items.find(i => i.id === e.target.dataset.id), v = e.target.value.trim(); if (!d || d.name === v) return; commit(copy(items)); d.name = v; save() };
 $('name').onkeydown = e => { if (e.key === 'Enter') e.target.blur() };
@@ -353,16 +484,16 @@ function del(){ if (!sel) return; commit(copy(items)); items = items.filter(i =>
 $('del').onclick = del;
 $('undo').onclick = () => step(past, future); $('redo').onclick = () => step(future, past);
 $('hide').onclick = () => { hidden = !hidden; if (hidden) setTool(''); sel = null; ui() };
-$('clear').onclick = () => { commit(copy(items)); items = []; sel = null; save(); say('Dibujos borrados. Puedes recuperarlos con Deshacer') };
-$('now').onclick = () => { ts.scrollToRealTime(); series.priceScale().applyOptions({autoScale:true}) };
+$('clear').onclick = () => { commit(copy(items)); items = []; sel = null; save(); say('Dibujos borrados. Puedes recuperarlos con Deshacer'); focus = [] };
+$('now').onclick = () => { focus = []; ts.scrollToRealTime(); series.priceScale().applyOptions({autoScale:true}) };
 addEventListener('keydown', e => {
-  if (e.target.matches('input,textarea') || $('dlg').open) return; const k = e.key.toLowerCase();
+  if (e.target.matches('input,textarea') || document.querySelector('dialog[open]') || !$('diary').hidden) return; const k = e.key.toLowerCase();
   if (e.ctrlKey || e.metaKey){ if (k === 'z'){ e.preventDefault(); e.shiftKey ? step(future,past) : step(past,future) } else if (k === 'y'){ e.preventDefault(); step(future,past) } return }
-  if (k === 'escape'){ sel = null; setTool('') } else if (k === 'delete' || k === 'backspace') del();
+  if (k === 'escape'){ panel(false); lookPanel(false); sel = null; setTool('') } else if (k === 'delete' || k === 'backspace') del();
   else if (k === 'z') setTool('zone'); else if (k === 'l') setTool('line'); else if (k === 'h') setTool('hline');
 });
 /* ---------- Pasar dibujos entre dispositivos ---------- */
-$('pass').onclick = () => { setTool(''); $('code').value = JSON.stringify(items); $('dm').textContent = items.length+' dibujos en este dispositivo'; $('dlg').showModal() };
+$('pass').onclick = () => { setTool(''); panel(false); $('code').value = JSON.stringify(items); $('dm').textContent = items.length+' dibujos en este dispositivo'; $('dlg').showModal() };
 $('cl').onclick = () => $('dlg').close();
 $('empty').onclick = () => { $('code').value = ''; $('code').focus() };
 $('cp').onclick = async () => { try { await navigator.clipboard.writeText($('code').value); $('dm').textContent = 'Copiado' } catch { $('code').focus(); $('code').select(); $('dm').textContent = 'Texto seleccionado: cópialo desde el menú' } };
@@ -374,6 +505,105 @@ $('ld').onclick = () => {
   const got = new Map(a.map(d => [d.id, {id:d.id, type:d.type, color:d.color, name:String(d.name || '').slice(0,40), a:{t:d.a.t,p:d.a.p}, ...(d.type === 'hline' ? {} : {b:{t:d.b.t,p:d.b.p}})}]));
   commit(copy(items)); items = [...items.filter(d => !got.has(d.id)), ...got.values()]; sel = null; hidden = false; save();
   $('dlg').close(); say(got.size+' dibujos cargados');
+};
+/* ---------- Day trading: notas y capturas, guardadas en IndexedDB ---------- */
+const el = (tag, o = {}, ...kids) => { const e = Object.assign(document.createElement(tag), o); e.append(...kids); return e };
+let base = null, notes = [], shown = 40, urls = [], dayDrawn = '', cur = null;
+const idb = q => new Promise((ok, no) => { q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error) });
+const ready = (async () => {
+  const q = indexedDB.open('btc-diario', 1); q.onupgradeneeded = () => q.result.createObjectStore('notas', {keyPath:'id'});
+  base = await idb(q); notes = await idb(base.transaction('notas').objectStore('notas').getAll());
+})().catch(() => say('Este navegador no permite guardar notas'));
+function write(f){ return new Promise((ok, no) => { const t = base.transaction('notas','readwrite'); f(t.objectStore('notas')); t.oncomplete = ok; t.onerror = t.onabort = () => no(t.error) }) }
+async function keep(n){ try { await write(s => s.put(n)); return true } catch { say('No se pudo guardar la nota. Puede faltar espacio en el dispositivo'); return false } }
+const two = n => String(n).padStart(2,'0');
+const dayKey = t => { const d = new Date(t); return d.getFullYear()+'-'+two(d.getMonth()+1)+'-'+two(d.getDate()) };
+const hour = t => { const d = new Date(t); return two(d.getHours())+':'+two(d.getMinutes()) };
+const longDay = t => new Date(t).toLocaleDateString('es-MX', {weekday:'long', day:'numeric', month:'long', year:'numeric'});
+function dayName(t){ const d = new Date(), k = dayKey(t); if (k === dayKey(d)) return 'Hoy'; d.setDate(d.getDate()-1); return k === dayKey(d) ? 'Ayer' : '' }
+const label = id => TFS.find(x => x[0] === id)?.[1] || '';
+const fresh = () => { const at = Date.now(); return {id:at.toString(36)+Math.random().toString(36).slice(2,8), at, mod:at, tf:tf[0], price:bars[bars.length-1]?.close || 0, text:'', img:null} };
+
+async function snap(){
+  await ready; if (!base) return say('Este navegador no permite guardar notas');
+  if (!bars.length) return say('Espera a que cargue el gráfico');
+  panel(false); lookPanel(false); if (tool) setTool(''); sel = null; ui(); render();
+  const n = fresh(), c = chart.takeScreenshot(), k = c.width/$('chart').clientWidth, h = Math.round(34*k);
+  const o = document.createElement('canvas'); o.width = c.width; o.height = c.height+h; const x = o.getContext('2d');
+  x.fillStyle = look.bg; x.fillRect(0,0,o.width,o.height); x.drawImage(c,0,h); x.drawImage(cv,0,h,c.width,c.height);
+  x.fillStyle = ink(); x.font = `600 ${14*k}px Inter,system-ui,sans-serif`; x.textBaseline = 'middle';
+  x.fillText('BTC/USDT   '+label(n.tf)+'   '+money(n.price)+'   '+dayKey(n.at)+' '+hour(n.at), 10*k, h/2, o.width-20*k);
+  n.img = await new Promise(r => o.toBlob(r, 'image/jpeg', .9));
+  if (!n.img || !await keep(n)) return;
+  notes.push(n); cur = n; navigator.storage?.persist?.().catch(() => {});
+  $('nx').value = ''; URL.revokeObjectURL($('ni').src); $('ni').src = URL.createObjectURL(n.img); $('nd').showModal();
+}
+$('shot').onclick = snap;
+$('ns').onclick = async () => { cur.text = $('nx').value.trim(); cur.mod = Date.now(); if (await keep(cur)){ $('nd').close(); say('Nota guardada en Day trading') } };
+$('nl').onclick = () => $('nd').close();
+// Si la ventana se cierra de otra forma, lo escrito tampoco se pierde.
+$('nd').addEventListener('close', () => { const t = $('nx').value.trim(); if (cur && t !== cur.text){ cur.text = t; cur.mod = Date.now(); keep(cur) } cur = null });
+let nxT; $('nx').oninput = () => { clearTimeout(nxT); const n = cur; nxT = setTimeout(() => { if (n !== cur || !n) return; n.text = $('nx').value; n.mod = Date.now(); keep(n) }, 400) };
+
+function card(n){
+  const st = el('span', {role:'status'}), box = el('textarea', {value:n.text, placeholder:'¿Qué pasó?', id:'n-'+n.id}); box.setAttribute('aria-label', 'Nota de las '+hour(n.at));
+  let t; const put = async () => { clearTimeout(t); if (box.value === n.text) return; n.text = box.value; n.mod = Date.now(); st.textContent = await keep(n) ? 'Guardado' : 'Sin guardar' };
+  box.oninput = () => { st.textContent = 'Guardando'; clearTimeout(t); t = setTimeout(put, 400) }; box.onblur = put;
+  const no = el('button', {textContent:'No', hidden:true}), x = el('button', {textContent:'Borrar'});
+  no.onclick = () => { no.hidden = true; x.textContent = 'Borrar' };
+  x.onclick = async () => { if (no.hidden){ no.hidden = false; x.textContent = 'Sí, borrar'; return }
+    clearTimeout(t); box.onblur = null; try { await write(s => s.delete(n.id)) } catch { return say('No se pudo borrar') } notes = notes.filter(i => i !== n); draw() };
+  const a = el('article', {}, el('div', {className:'meta'}, el('b', {textContent:hour(n.at)}), el('span', {textContent:n.img ? label(n.tf) : 'Nota'}), el('span', {textContent:n.price ? money(n.price) : ''}), st, el('div', {className:'ac'}, x, no)));
+  if (n.img){ const u = URL.createObjectURL(n.img); urls.push(u); const b = el('button', {className:'pic'}, el('img', {src:u, alt:'Captura del gráfico de '+label(n.tf), loading:'lazy'})); b.setAttribute('aria-label','Ampliar captura'); b.onclick = () => { $('fi').src = u; $('full').showModal() }; a.append(b) }
+  a.append(box); return a;
+}
+const plain = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+function draw(){
+  const old = urls; urls = []; dayDrawn = dayKey(Date.now());
+  const q = plain($('q').value.trim()), all = notes.filter(n => !q || plain(n.text+' '+label(n.tf)+' '+longDay(n.at)+' '+dayName(n.at)).includes(q)).sort((a,b) => b.at-a.at), out = [];
+  let k = ''; for (const n of all.slice(0, shown)){
+    if (dayKey(n.at) !== k){ k = dayKey(n.at); const c = all.filter(i => dayKey(i.at) === k).length, d = dayName(n.at), l = longDay(n.at);
+      out.push(el('h2', {className:'day'}, d || l[0].toUpperCase()+l.slice(1), el('span', {textContent:(d ? l+', ' : '')+c+(c === 1 ? ' nota' : ' notas')}))) }
+    out.push(card(n));
+  }
+  if (!out.length) out.push(el('p', {className:'nada', textContent:q ? 'Ninguna nota coincide con la búsqueda.' : 'Aquí se guardan tus notas, separadas por día. En el gráfico toca Captura para guardar una imagen con tus dibujos y escribir qué pasó.'}));
+  $('days').replaceChildren(...out); $('more').hidden = all.length <= shown; old.forEach(u => URL.revokeObjectURL(u));
+}
+async function tab(d){
+  if (d){ setTool(''); panel(false); lookPanel(false); await ready; shown = 40; draw() } else document.activeElement?.blur();
+  $('diary').hidden = !d; $('bars').inert = $('wrap').inert = d; $('td').setAttribute('aria-pressed', d); $('tc').setAttribute('aria-pressed', !d);
+}
+$('tc').onclick = () => tab(false); $('td').onclick = () => tab(true);
+$('q').oninput = () => { shown = 40; draw() }; $('more').onclick = () => { shown += 40; draw() };
+let adding = false;
+$('add').onclick = async e => { if (adding) return; adding = true; e.currentTarget.blur(); try { await addNote() } finally { setTimeout(() => adding = false, 500) } };
+async function addNote(){ if (!base) return say('Este navegador no permite guardar notas'); const n = fresh(); if (!await keep(n)) return; notes.push(n); $('q').value = ''; draw(); $('n-'+n.id).focus() }
+$('fc').onclick = () => $('full').close();
+// Al pasar la medianoche, lo de hoy pasa a ser de ayer.
+setInterval(() => { if (!$('diary').hidden && dayDrawn !== dayKey(Date.now()) && document.activeElement?.tagName !== 'TEXTAREA') draw() }, 20000);
+addEventListener('visibilitychange', () => { if (document.hidden && document.activeElement?.tagName === 'TEXTAREA') document.activeElement.onblur?.() });
+
+const toData = b => new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = no; f.readAsDataURL(b) });
+$('exp').onclick = async () => {
+  if (!notes.length) return say('Todavía no hay notas que copiar');
+  const a = await Promise.all(notes.map(async n => ({...n, img:n.img ? await toData(n.img) : null})));
+  const f = new File([JSON.stringify({app:'btc-diario', v:1, notas:a})], 'day-trading-'+dayKey(Date.now())+'.json', {type:'application/json'});
+  if (matchMedia('(pointer:coarse)').matches && navigator.canShare?.({files:[f]})) try { await navigator.share({files:[f]}); return } catch (e) { if (e.name === 'AbortError') return }
+  const u = URL.createObjectURL(f); el('a', {href:u, download:f.name}).click(); setTimeout(() => URL.revokeObjectURL(u), 60000);
+};
+$('imp').onclick = () => $('file').click();
+$('file').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f || !base) return;
+  try {
+    const j = JSON.parse(await f.text()); if (j.app !== 'btc-diario' || !Array.isArray(j.notas)) throw 0;
+    const got = j.notas.map(n => { if (typeof n.id !== 'string' || !Number.isFinite(n.at)) throw 0; let img = null;
+      if (n.img){ const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(n.img); if (!m) throw 0; img = new Blob([Uint8Array.from(atob(m[1]), c => c.charCodeAt(0))], {type:'image/jpeg'}) }
+      return {id:n.id, at:n.at, mod:+n.mod || n.at, tf:String(n.tf), price:+n.price || 0, text:String(n.text || ''), img} });
+    // si una nota está en los dos lados, queda la editada más tarde
+    const add = got.filter(n => { const o = notes.find(i => i.id === n.id); return !o || n.mod > o.mod });
+    await write(s => add.forEach(n => s.put(n)));
+    const ids = new Set(add.map(n => n.id)); notes = [...notes.filter(n => !ids.has(n.id)), ...add]; draw(); say(add.length+(add.length === 1 ? ' nota cargada' : ' notas cargadas'));
+  } catch { say('Ese archivo no es una copia válida. No se cambió nada') }
 };
 ui(); frame(); open(tf); day();
 }
