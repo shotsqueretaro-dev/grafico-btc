@@ -57,8 +57,9 @@ h1{font-size:13px;line-height:1.3;font-weight:500;color:var(--dim)}
 #big,#now{right:var(--r,80px);bottom:var(--b,40px)}#now{bottom:calc(var(--b,40px) + 52px)}
 #cancel{top:10px;right:var(--r,80px);font-weight:600}
 #edit{top:10px;left:10px;max-width:calc(100% - 84px)}
-#eb,#e1{display:flex}#eb button{width:43px;padding:0;display:grid;place-items:center}#ec i{width:22px;height:22px;border-radius:50%;background:var(--c)}
-#edit button[aria-expanded=true]{background:var(--sel)}#sws{display:flex;flex-wrap:wrap}#e1,#e2{border-top:1px solid var(--line);padding:6px}
+#eb,#e1{display:flex}#eb button{width:43px;flex:0 1 auto;padding:0;display:grid;place-items:center}#ec i{width:22px;height:22px;border-radius:50%;background:var(--c)}
+#edit button[aria-expanded=true]{background:var(--sel)}#sws{display:flex;flex-wrap:wrap}#e3{display:flex;gap:6px}#e3 button{flex:1;display:flex;align-items:center;justify-content:center;gap:8px}
+#e1,#e2,#e3{border-top:1px solid var(--line);padding:6px}
 #cx{width:26px;height:26px;padding:0;border:0;background:none;cursor:pointer}
 #e2{display:flex;gap:8px;align-items:center}#pos{display:grid;grid-template-columns:repeat(3,30px);flex:none}#pos button{min-height:26px;padding:0;border-radius:4px;display:grid;place-items:center}#pos i{width:12px;height:4px;border-radius:2px;background:currentColor;opacity:.4}#pos button[aria-pressed=true] i{opacity:1}
 #name{width:150px;height:40px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:0 10px;font-size:16px}
@@ -149,12 +150,14 @@ article:has(.pic){display:grid;grid-template:auto 1fr auto/minmax(0,1.4fr) minma
 <div id="edit" hidden><div id="eb">
 <button id="ec" aria-label="Color" title="Color" aria-expanded="false"><i></i></button>
 <button id="et" aria-label="Texto" title="Texto y posición" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M5 7V5h14v2M12 5v14M9 19h6"/></svg></button>
+<button id="ex" aria-label="Ampliar a los lados" title="Ampliar a los lados" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg></button>
 <button id="ek" aria-label="Bloquear" title="Bloquear"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path id="ekp"/></svg></button>
 <button id="es" aria-label="Guardar como plantilla" title="Guardar como plantilla"><svg viewBox="0 0 24 24"><path d="m12 4 2.5 5.2 5.7.8-4.1 4 1 5.7-5.1-2.7-5.1 2.7 1-5.7-4.1-4 5.7-.8z"/></svg></button>
 <button id="eb2" aria-label="Aviso"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4"/><path id="ebp" d="M4 4l16 16"/></svg></button>
 <button id="del" aria-label="Borrar" title="Borrar"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10.5 11v5M13.5 11v5"/></svg></button></div>
 <div id="e1" hidden><span id="sws"></span><label class="sw" title="Otro color"><input type="color" id="cx" aria-label="Otro color"></label></div>
-<div id="e2" hidden><input id="name" maxlength="40" placeholder="Texto" aria-label="Texto del dibujo"><div id="pos" role="group" aria-label="Posición del texto"></div></div></div>
+<div id="e2" hidden><input id="name" maxlength="40" placeholder="Texto" aria-label="Texto del dibujo"><div id="pos" role="group" aria-label="Posición del texto"></div></div>
+<div id="e3" hidden><button data-x="1"><svg viewBox="0 0 24 24"><path d="M20 12H4M10 6l-6 6 6 6"/></svg>Izquierda</button><button data-x="2">Derecha<svg viewBox="0 0 24 24"><path d="M4 12h16M14 6l6 6-6 6"/></svg></button></div></div>
 <section id="panel" class="pn" aria-label="Dibujos" hidden>
 <div class="pt"><h2>Dibujos</h2><button id="pc" aria-label="Cerrar dibujos"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
 <div id="kinds">
@@ -503,12 +506,14 @@ function render(){
   }
   g.restore();
 }
+// Lados de una zona en pantalla. ext: 1 izquierda, 2 derecha, 3 los dos
+const sides = (d, a, b) => [d.ext & 1 ? -1e4 : Math.min(a.x,b.x), d.ext & 2 ? 1e5 : Math.max(a.x,b.x)];
 function paint(d, P){
   const a = px(d.a), b = d.b && px(d.b), on = d.id === sel; if (a.y === null || b && b.y === null) return;
   g.strokeStyle = g.fillStyle = d.color === '#eef1f3' ? ink() : d.color; g.lineWidth = on ? 2.5 : 1.75; g.font = '600 13px Inter,system-ui,sans-serif';
   const pos = d.pos || 0, col = pos%3, row = Math.floor(pos/3); let lx, ly;
   if (d.type === 'zone'){
-    const x = Math.min(a.x,b.x), y = Math.min(a.y,b.y), w = Math.abs(a.x-b.x), h = Math.abs(a.y-b.y);
+    const [x, x2] = sides(d, a, b), y = Math.min(a.y,b.y), w = x2-x, h = Math.abs(a.y-b.y);
     g.globalAlpha = .2; g.fillRect(x,y,w,h); g.globalAlpha = 1; g.lineWidth = on ? 2 : 1; g.strokeRect(x,y,w,h);
     const l = Math.max(x,0), e = Math.min(x+w,P.w); lx = [l+7,(l+e)/2,e-7][col]; ly = [y+17,y+h/2+5,y+h-7][row];
   } else if (d.type === 'line'){
@@ -538,7 +543,7 @@ function hit(x, y, touch){
       const dx = b.x-a.x, dy = b.y-a.y, u = Math.max(0,Math.min(1,((x-a.x)*dx+(y-a.y)*dy)/(dx*dx+dy*dy || 1)));
       if (Math.hypot(a.x+u*dx-x, a.y+u*dy-y) < m) return {d};
     } else {
-      const l = Math.min(a.x,b.x), r = Math.max(a.x,b.x), t = Math.min(a.y,b.y), e = Math.max(a.y,b.y);
+      const [l, r] = sides(d, a, b), t = Math.min(a.y,b.y), e = Math.max(a.y,b.y);
       if (x > l-m && x < r+m && y > t-m && y < e+m){
         const edge = x < l+m || x > r-m || y < t+m || y > e-m;
         // dentro de una zona sin seleccionar se puede seguir moviendo el gráfico; un toque la selecciona
@@ -606,7 +611,7 @@ $('wrap').addEventListener('pointerdown', e => {
   if (tool){
     active = e.pointerId; const p = magnet(q, e.pointerType !== 'mouse');
     if (draft){ draft.b = p; draft.second = true }
-    else { draft = {id:Date.now().toString(36)+Math.random().toString(36).slice(2,6), type:tool, color:tplNow?.color || color, name:tplNow?.name || '', ...(tplNow?.pos ? {pos:tplNow.pos} : {}), a:p}; if (tool !== 'hline') draft.b = {...p} }
+    else { draft = {id:Date.now().toString(36)+Math.random().toString(36).slice(2,6), type:tool, color:tplNow?.color || color, name:tplNow?.name || '', ...(tplNow?.pos ? {pos:tplNow.pos} : {}), ...(tplNow?.ext ? {ext:tplNow.ext} : {}), a:p}; if (tool !== 'hline') draft.b = {...p} }
     tap = q; dirty = true; return;
   }
   const h = grab(q.x,q.y,e.pointerType !== 'mouse');
@@ -649,7 +654,7 @@ function paintTfs(){ for (const b of $('tfs').children) b.setAttribute('aria-pre
 $('tfs').innerHTML = TFS.map((t,i) => `<button data-tf="${t[0]}" aria-label="${t[1]}">${SHORT[i]}</button>`).join('');
 $('tfs').onclick = e => { const b = e.target.closest('button'); if (b && b.dataset.tf !== tf[0]){ if (draft) setTool(''); open(TFS.find(t => t[0] === b.dataset.tf)) } };
 let sub = '';
-function setSub(v){ sub = sub === v ? '' : v; $('e1').hidden = sub !== 'c'; $('e2').hidden = sub !== 't'; $('ec').setAttribute('aria-expanded', sub === 'c'); $('et').setAttribute('aria-expanded', sub === 't') }
+function setSub(v){ sub = sub === v ? '' : v; $('e1').hidden = sub !== 'c'; $('e2').hidden = sub !== 't'; $('e3').hidden = sub !== 'x'; $('ex').setAttribute('aria-expanded', sub === 'x'); $('ec').setAttribute('aria-expanded', sub === 'c'); $('et').setAttribute('aria-expanded', sub === 't') }
 $('pos').innerHTML = Array.from({length:9}, (_, i) => `<button data-p="${i}" aria-label="${['Arriba','En medio','Abajo'][Math.floor(i/3)]} ${['izquierda','centro','derecha'][i%3]}"><i></i></button>`).join('');
 $('sws').innerHTML = COLORS.map((c,i) => `<button class="sw" data-c="${c}" aria-label="Color ${i+1}" style="--c:${c}"><i></i></button>`).join('');
 const tools = [...document.querySelectorAll('[data-tool]')];
@@ -662,6 +667,8 @@ function ui(){
   if (d){ if (document.activeElement !== $('name') || $('name').dataset.id !== d.id) $('name').value = d.name; $('name').dataset.id = d.id;
     for (const s of $('sws').children) s.setAttribute('aria-pressed', s.dataset.c === d.color);
     $('ec').style.setProperty('--c', d.color); $('cx').value = d.color; $('del').disabled = !!d.lock;
+    $('ex').hidden = d.type !== 'zone'; if (d.type !== 'zone' && sub === 'x') setSub('x');
+    for (const b of $('e3').children) b.setAttribute('aria-pressed', !!(d.ext & +b.dataset.x));
     const bell = alerts && !d.mute; $('eb2').hidden = d.type === 'line'; $('ebp').style.display = bell ? 'none' : ''; $('eb2').title = bell ? 'Quitar aviso' : 'Avisar cuando el precio llegue'; $('eb2').setAttribute('aria-label', $('eb2').title);
     $('ekp').setAttribute('d', d.lock ? 'M8 11V8a4 4 0 0 1 8 0v3' : 'M8 11V8a4 4 0 0 1 7.5-2'); $('ek').setAttribute('aria-pressed', !!d.lock); $('ek').title = d.lock ? 'Desbloquear' : 'Bloquear'; $('ek').setAttribute('aria-label', $('ek').title);
     for (const b of $('pos').children){ b.hidden = d.type !== 'zone' && Math.floor(b.dataset.p/3) === 1; b.setAttribute('aria-pressed', +b.dataset.p === (d.pos || 0)) } }
@@ -722,7 +729,8 @@ function change(f){ const d = items.find(i => i.id === sel); if (!d) return; com
 const paintIt = c => { change(d => d.color = c); color = c; store.set('color', c) };
 $('sws').onclick = e => { const b = e.target.closest('button'); if (b) paintIt(b.dataset.c) };
 $('cx').onchange = e => paintIt(e.target.value);
-$('ec').onclick = () => setSub('c'); $('et').onclick = () => setSub('t');
+$('ec').onclick = () => setSub('c'); $('et').onclick = () => setSub('t'); $('ex').onclick = () => setSub('x');
+$('e3').onclick = e => { const b = e.target.closest('button'); if (b) change(d => { const v = (d.ext || 0)^+b.dataset.x; if (v) d.ext = v; else delete d.ext }) };
 $('pos').onclick = e => { const b = e.target.closest('button'); if (b) change(d => { if (+b.dataset.p) d.pos = +b.dataset.p; else delete d.pos }) };
 $('ek').onclick = () => { change(d => { if (d.lock) delete d.lock; else d.lock = true }); say(items.find(i => i.id === sel)?.lock ? 'Bloqueado: no se mueve ni se borra' : 'Desbloqueado') };
 $('alb').onclick = () => setAlerts(!alerts);
@@ -732,7 +740,7 @@ $('eb2').onclick = async () => {
 };
 $('es').onclick = () => {
   const d = items.find(i => i.id === sel); if (!d) return; const name = d.name || '', old = tpls.find(t => t.type === d.type && t.name === name);
-  const t = {id:old?.id || 't_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6), type:d.type, color:d.color, name, ...(d.pos ? {pos:d.pos} : {})};
+  const t = {id:old?.id || 't_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6), type:d.type, color:d.color, name, ...(d.pos ? {pos:d.pos} : {}), ...(d.ext ? {ext:d.ext} : {})};
   if (old) tpls[tpls.indexOf(old)] = t; else tpls.push(t); saveTpls(); say('Plantilla '+(old ? 'actualizada' : 'guardada')+'. Está en Dibujos, Mis plantillas');
 };
 function saveTpls(){ store.set('tpls', tpls); if (track()) later(); ui() }
@@ -759,7 +767,7 @@ $('cp').onclick = async () => { try { await navigator.clipboard.writeText($('cod
 const okPt = q => q && Number.isFinite(q.t) && Number.isFinite(q.p);
 function cleanItem(d){
   if (!d || typeof d.id !== 'string' || !KIND[d.type] || !hex.test(d.color)) return null;
-  const base = {id:d.id, type:d.type, color:d.color, name:String(d.name || '').slice(0,40), ...(Number.isInteger(d.pos) && d.pos > 0 && d.pos < 9 ? {pos:d.pos} : {})};
+  const base = {id:d.id, type:d.type, color:d.color, name:String(d.name || '').slice(0,40), ...(Number.isInteger(d.pos) && d.pos > 0 && d.pos < 9 ? {pos:d.pos} : {}), ...(d.type === 'zone' && [1,2,3].includes(d.ext) ? {ext:d.ext} : {})};
   if (d.id.startsWith('t_')) return base; // plantilla: solo estilo
   if (!okPt(d.a) || d.type !== 'hline' && !okPt(d.b)) return null;
   return {...base, ...(d.lock === true ? {lock:true} : {}), ...(d.mute === true ? {mute:true} : {}), a:{t:d.a.t,p:d.a.p}, ...(d.type === 'hline' ? {} : {b:{t:d.b.t,p:d.b.p}})};
