@@ -376,7 +376,7 @@ function finish(){ const d = draft; setTool(''); $('msg').hidden = true; commit(
 
 let tap = null, active = null;
 $('wrap').addEventListener('pointerdown', e => {
-  if (e.button || !bars.length || e.target.closest('#edit,.pn,#big') || active !== null && active !== e.pointerId) return;
+  if (e.button || !bars.length || e.target.closest('#edit,.pn,#big,#hist') || active !== null && active !== e.pointerId) return;
   const q = pos(e); if (!inPlot(q)) return; panel(false); lookPanel(false);
   if (tool){
     active = e.pointerId; const p = magnet(q, e.pointerType !== 'mouse');
@@ -443,7 +443,7 @@ function ui(){
   else if (sub) setSub(sub);
   $('mag').setAttribute('aria-pressed', mag);
   $('alb').setAttribute('aria-pressed', alerts);
-  $('undo').disabled = !past.length; $('redo').disabled = !future.length; $('clear').disabled = !items.length;
+  $('undo').disabled = $('undo2').disabled = !past.length; $('redo').disabled = $('redo2').disabled = !future.length; $('clear').disabled = !items.length;
   $('hide').textContent = hidden ? 'Mostrar' : 'Ocultar'; $('hide').setAttribute('aria-pressed', hidden);
 }
 /* ---------- Apartado de dibujos ---------- */
@@ -515,7 +515,7 @@ $('name').onchange = e => { const d = items.find(i => i.id === e.target.dataset.
 $('name').onkeydown = e => { if (e.key === 'Enter') e.target.blur() };
 function del(){ if (!sel) return; if (items.find(i => i.id === sel)?.lock) return say('Está bloqueado. Desbloquéalo para borrarlo'); commit(copy(items)); items = items.filter(i => i.id !== sel); sel = null; save() }
 $('del').onclick = del;
-$('undo').onclick = () => step(past, future); $('redo').onclick = () => step(future, past);
+$('undo').onclick = $('undo2').onclick = () => step(past, future); $('redo').onclick = $('redo2').onclick = () => step(future, past);
 $('hide').onclick = () => { hidden = !hidden; if (hidden) setTool(''); sel = null; ui() };
 $('clear').onclick = () => { if (items.every(d => d.lock)) return say('Todos los dibujos están bloqueados'); commit(copy(items)); items = items.filter(d => d.lock); sel = null; save(); say(items.length ? 'Dibujos borrados. Los bloqueados siguen ahí' : 'Dibujos borrados. Puedes recuperarlos con Deshacer'); focus = [] };
 $('now').onclick = () => { focus = []; ts.scrollToRealTime(); series.priceScale().applyOptions({autoScale:true}) };
