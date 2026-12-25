@@ -70,6 +70,8 @@ article{background:var(--pan);border:1px solid var(--line);border-radius:10px;pa
 .meta{display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px;font-variant-numeric:tabular-nums}.meta b{font-size:17px}.meta span{color:var(--dim);font-size:14px}.meta .ac{margin-left:auto;display:flex}
 .pic{display:block;width:100%;padding:0;min-height:0;margin:6px 0 10px}.pic img{display:block;width:100%;max-height:420px;object-fit:contain;border-radius:6px;background:var(--bg)}
 article textarea,#nx{font:16px/1.5 inherit;font-family:inherit;height:auto;min-height:84px;field-sizing:content;max-height:none}
+#sy{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;color:var(--dim);font-size:14px}#sb{color:var(--ink);border:1px solid var(--line)}
+#cd ol{margin:0 0 14px;padding-left:20px}#cd li{display:list-item;border:0;padding:5px 0}#cd a{color:#7cc4ff}#ck{width:100%;height:46px;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:0 12px;font-size:16px;margin-bottom:10px}#cgo{background:var(--ink);color:var(--bg);font-weight:600}
 .nada{color:var(--dim);max-width:44ch;margin:36px auto;text-align:center}
 #bk{border-top:1px solid var(--line);margin-top:32px;padding-top:16px;color:var(--dim);font-size:14px}#bk p{margin:0}#bk button{color:var(--ink)}
 #ni{display:block;width:100%;max-height:38vh;object-fit:contain;margin:8px 0 10px;border-radius:6px}#nx{height:100px;max-height:30vh}
@@ -109,14 +111,26 @@ textarea{width:100%;height:110px;background:var(--bg);color:var(--ink);border:1p
 </main>
 <section id="diary" aria-label="Day trading" hidden><div id="dw">
 <div id="dh"><input id="q" type="search" placeholder="Buscar en tus notas" aria-label="Buscar en tus notas"><button id="add">Nueva nota</button></div>
+<div id="sy"><span id="ss" role="status"></span><button id="sb">Conectar</button></div>
 <div id="days"></div><button id="more" hidden>Ver anteriores</button>
-<div id="bk"><p>Las notas se guardan solo en este dispositivo. Haz una copia de vez en cuando; también sirve para pasarlas a otro.</p>
+<div id="bk"><p id="bt"></p>
 <div class="row"><button id="exp">Guardar copia</button><button id="imp">Cargar copia</button><input id="file" type="file" accept=".json,application/json" hidden></div></div>
 </div></section>
 <div id="msg" role="status" hidden></div></div>
 <dialog id="nd" aria-labelledby="nt"><h2 id="nt">Captura guardada en Day trading</h2><img id="ni" alt="Captura del gráfico">
 <textarea id="nx" placeholder="¿Qué pasó? Por qué entraste, qué viste, qué aprendiste" aria-label="Nota de la captura"></textarea>
 <div class="row"><button id="ns">Guardar nota</button><button id="nl">Escribir después</button></div></dialog>
+<dialog id="cd" aria-labelledby="ct"><h2 id="ct">Ver todo en la computadora y el celular</h2>
+<div id="c0"><p>Tus notas, capturas y dibujos se guardan en un repositorio privado de tu cuenta de GitHub.</p>
+<ol><li><a href="https://github.com/new?name=grafico-btc-datos&amp;visibility=private" target="_blank" rel="noopener">Crea el repositorio privado</a> con el nombre <b>grafico-btc-datos</b>. Solo la primera vez.</li>
+<li><a href="https://github.com/settings/personal-access-tokens/new?name=Grafico%20BTC&amp;description=Notas%20y%20dibujos&amp;contents=write&amp;expires_in=366" target="_blank" rel="noopener">Crea la clave</a>. En <b>Repository access</b> elige <b>Only select repositories</b> y marca solo <b>grafico-btc-datos</b>. En permisos, <b>Contents</b> debe decir <b>Read and write</b>.</li>
+<li>Copia la clave y pégala aquí.</li></ol>
+<input id="ck" type="password" placeholder="github_pat_…" aria-label="Clave de GitHub" autocomplete="off" autocapitalize="off" spellcheck="false">
+<p>La clave se guarda solo en este dispositivo. No la compartas con nadie.</p>
+<div class="row"><button id="cgo">Conectar</button><button class="cx">Cerrar</button></div></div>
+<div id="c1"><p>Este dispositivo está conectado. En el otro, abre esta misma ventana y pega la misma clave.</p>
+<div class="row"><button id="cnow">Sincronizar ahora</button><button id="ccp">Copiar clave</button><button id="coff">Desconectar</button><button class="cx">Cerrar</button></div></div>
+<p id="cm" role="status" style="margin:12px 0 0"></p></dialog>
 <dialog id="full" aria-label="Captura ampliada"><button id="fc" aria-label="Cerrar captura"><img id="fi" alt="Captura del gráfico"></button></dialog>
 <dialog id="dlg" aria-labelledby="dt"><h2 id="dt">Pasar dibujos a otro dispositivo</h2>
 <p>Copia este código y envíatelo. En el otro dispositivo abre esta ventana, pégalo aquí y pulsa Cargar.</p>
@@ -291,7 +305,16 @@ let items = store.get('items', []), past = [], future = [], tool = '', sel = nul
 let color = store.get('color', COLORS[0]);
 const copy = x => JSON.parse(JSON.stringify(x));
 function commit(before){ past.push(before); if (past.length > 100) past.shift(); future = []; save() }
-function save(){ store.set('items', items); ui() }
+// marca cuándo cambió o se borró cada dibujo, para unir los de varios dispositivos
+let marks = store.get('marks', {});
+function track(){
+  const now = Date.now(), ids = new Set(); let ch = false;
+  for (const d of items){ ids.add(d.id); const j = JSON.stringify(d); if (marks[d.id]?.j !== j){ marks[d.id] = {j, mod:now}; ch = true } }
+  for (const id in marks) if (!ids.has(id) && marks[id].j){ marks[id] = {j:null, mod:now}; ch = true }
+  if (ch) store.set('marks', marks); return ch;
+}
+track();
+function save(){ store.set('items', items); if (track()) later(); ui() }
 function step(from, to){ if (!from.length) return; to.push(copy(items)); items = from.pop(); sel = null; draft = drag = null; save() }
 
 function timeToIdx(t){
@@ -498,11 +521,14 @@ $('cl').onclick = () => $('dlg').close();
 $('empty').onclick = () => { $('code').value = ''; $('code').focus() };
 $('cp').onclick = async () => { try { await navigator.clipboard.writeText($('code').value); $('dm').textContent = 'Copiado' } catch { $('code').focus(); $('code').select(); $('dm').textContent = 'Texto seleccionado: cópialo desde el menú' } };
 const okPt = q => q && Number.isFinite(q.t) && Number.isFinite(q.p);
+function cleanItem(d){
+  if (!d || typeof d.id !== 'string' || !KIND[d.type] || !COLORS.includes(d.color) || !okPt(d.a) || d.type !== 'hline' && !okPt(d.b)) return null;
+  return {id:d.id, type:d.type, color:d.color, name:String(d.name || '').slice(0,40), a:{t:d.a.t,p:d.a.p}, ...(d.type === 'hline' ? {} : {b:{t:d.b.t,p:d.b.p}})};
+}
 $('ld').onclick = () => {
-  let a; try { a = JSON.parse($('code').value) } catch {}
-  if (!Array.isArray(a) || !a.length || !a.every(d => d && typeof d.id === 'string' && ['zone','line','hline'].includes(d.type) && COLORS.includes(d.color) && okPt(d.a) && (d.type === 'hline' || okPt(d.b))))
-    return void ($('dm').textContent = 'Ese código no es válido o está incompleto. No se cambió nada.');
-  const got = new Map(a.map(d => [d.id, {id:d.id, type:d.type, color:d.color, name:String(d.name || '').slice(0,40), a:{t:d.a.t,p:d.a.p}, ...(d.type === 'hline' ? {} : {b:{t:d.b.t,p:d.b.p}})}]));
+  let a; try { a = JSON.parse($('code').value).map(cleanItem) } catch {}
+  if (!a?.length || a.includes(null)) return void ($('dm').textContent = 'Ese código no es válido o está incompleto. No se cambió nada.');
+  const got = new Map(a.map(d => [d.id, d]));
   commit(copy(items)); items = [...items.filter(d => !got.has(d.id)), ...got.values()]; sel = null; hidden = false; save();
   $('dlg').close(); say(got.size+' dibujos cargados');
 };
@@ -515,14 +541,15 @@ const ready = (async () => {
   base = await idb(q); notes = await idb(base.transaction('notas').objectStore('notas').getAll());
 })().catch(() => say('Este navegador no permite guardar notas'));
 function write(f){ return new Promise((ok, no) => { const t = base.transaction('notas','readwrite'); f(t.objectStore('notas')); t.oncomplete = ok; t.onerror = t.onabort = () => no(t.error) }) }
-async function keep(n){ try { await write(s => s.put(n)); return true } catch { say('No se pudo guardar la nota. Puede faltar espacio en el dispositivo'); return false } }
+async function keep(n){ try { await write(s => s.put(n)); later(); return true } catch { say('No se pudo guardar la nota. Puede faltar espacio en el dispositivo'); return false } }
 const two = n => String(n).padStart(2,'0');
 const dayKey = t => { const d = new Date(t); return d.getFullYear()+'-'+two(d.getMonth()+1)+'-'+two(d.getDate()) };
 const hour = t => { const d = new Date(t); return two(d.getHours())+':'+two(d.getMinutes()) };
 const longDay = t => new Date(t).toLocaleDateString('es-MX', {weekday:'long', day:'numeric', month:'long', year:'numeric'});
 function dayName(t){ const d = new Date(), k = dayKey(t); if (k === dayKey(d)) return 'Hoy'; d.setDate(d.getDate()-1); return k === dayKey(d) ? 'Ayer' : '' }
 const label = id => TFS.find(x => x[0] === id)?.[1] || '';
-const fresh = () => { const at = Date.now(); return {id:at.toString(36)+Math.random().toString(36).slice(2,8), at, mod:at, tf:tf[0], price:bars[bars.length-1]?.close || 0, text:'', img:null} };
+const fresh = () => { const at = Date.now(); return {id:at.toString(36)+Math.random().toString(36).slice(2,8), at, mod:at, tf:tf[0], price:bars[bars.length-1]?.close || 0, text:'', img:null, pic:false} };
+const live = () => notes.filter(n => !n.del);
 
 async function snap(){
   await ready; if (!base) return say('Este navegador no permite guardar notas');
@@ -534,7 +561,7 @@ async function snap(){
   x.fillStyle = ink(); x.font = `600 ${14*k}px Inter,system-ui,sans-serif`; x.textBaseline = 'middle';
   x.fillText('BTC/USDT   '+label(n.tf)+'   '+money(n.price)+'   '+dayKey(n.at)+' '+hour(n.at), 10*k, h/2, o.width-20*k);
   n.img = await new Promise(r => o.toBlob(r, 'image/jpeg', .9));
-  if (!n.img || !await keep(n)) return;
+  n.pic = !!n.img; if (!n.img || !await keep(n)) return;
   notes.push(n); cur = n; navigator.storage?.persist?.().catch(() => {});
   $('nx').value = ''; URL.revokeObjectURL($('ni').src); $('ni').src = URL.createObjectURL(n.img); $('nd').showModal();
 }
@@ -552,15 +579,16 @@ function card(n){
   const no = el('button', {textContent:'No', hidden:true}), x = el('button', {textContent:'Borrar'});
   no.onclick = () => { no.hidden = true; x.textContent = 'Borrar' };
   x.onclick = async () => { if (no.hidden){ no.hidden = false; x.textContent = 'Sí, borrar'; return }
-    clearTimeout(t); box.onblur = null; try { await write(s => s.delete(n.id)) } catch { return say('No se pudo borrar') } notes = notes.filter(i => i !== n); draw() };
-  const a = el('article', {}, el('div', {className:'meta'}, el('b', {textContent:hour(n.at)}), el('span', {textContent:n.img ? label(n.tf) : 'Nota'}), el('span', {textContent:n.price ? money(n.price) : ''}), st, el('div', {className:'ac'}, x, no)));
+    clearTimeout(t); box.onblur = null; const was = {...n}; Object.assign(n, {del:true, mod:Date.now(), text:'', img:null, pic:false}); if (!await keep(n)) Object.assign(n, was, {del:false}); draw() };
+  const a = el('article', {}, el('div', {className:'meta'}, el('b', {textContent:hour(n.at)}), el('span', {textContent:n.pic || n.img ? label(n.tf) : 'Nota'}), el('span', {textContent:n.price ? money(n.price) : ''}), st, el('div', {className:'ac'}, x, no)));
   if (n.img){ const u = URL.createObjectURL(n.img); urls.push(u); const b = el('button', {className:'pic'}, el('img', {src:u, alt:'Captura del gráfico de '+label(n.tf), loading:'lazy'})); b.setAttribute('aria-label','Ampliar captura'); b.onclick = () => { $('fi').src = u; $('full').showModal() }; a.append(b) }
+  else if (n.pic) a.append(el('p', {className:'nada', textContent:'La captura todavía no se ha descargado.'}));
   a.append(box); return a;
 }
 const plain = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 function draw(){
-  const old = urls; urls = []; dayDrawn = dayKey(Date.now());
-  const q = plain($('q').value.trim()), all = notes.filter(n => !q || plain(n.text+' '+label(n.tf)+' '+longDay(n.at)+' '+dayName(n.at)).includes(q)).sort((a,b) => b.at-a.at), out = [];
+  const old = urls; urls = []; stale = false; dayDrawn = dayKey(Date.now());
+  const q = plain($('q').value.trim()), all = live().filter(n => !q || plain(n.text+' '+label(n.tf)+' '+longDay(n.at)+' '+dayName(n.at)).includes(q)).sort((a,b) => b.at-a.at), out = [];
   let k = ''; for (const n of all.slice(0, shown)){
     if (dayKey(n.at) !== k){ k = dayKey(n.at); const c = all.filter(i => dayKey(i.at) === k).length, d = dayName(n.at), l = longDay(n.at);
       out.push(el('h2', {className:'day'}, d || l[0].toUpperCase()+l.slice(1), el('span', {textContent:(d ? l+', ' : '')+c+(c === 1 ? ' nota' : ' notas')}))) }
@@ -580,13 +608,13 @@ $('add').onclick = async e => { if (adding) return; adding = true; e.currentTarg
 async function addNote(){ if (!base) return say('Este navegador no permite guardar notas'); const n = fresh(); if (!await keep(n)) return; notes.push(n); $('q').value = ''; draw(); $('n-'+n.id).focus() }
 $('fc').onclick = () => $('full').close();
 // Al pasar la medianoche, lo de hoy pasa a ser de ayer.
-setInterval(() => { if (!$('diary').hidden && dayDrawn !== dayKey(Date.now()) && document.activeElement?.tagName !== 'TEXTAREA') draw() }, 20000);
+setInterval(() => { if (!$('diary').hidden && (stale || dayDrawn !== dayKey(Date.now())) && document.activeElement?.tagName !== 'TEXTAREA') draw() }, 20000);
 addEventListener('visibilitychange', () => { if (document.hidden && document.activeElement?.tagName === 'TEXTAREA') document.activeElement.onblur?.() });
 
 const toData = b => new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = no; f.readAsDataURL(b) });
 $('exp').onclick = async () => {
-  if (!notes.length) return say('Todavía no hay notas que copiar');
-  const a = await Promise.all(notes.map(async n => ({...n, img:n.img ? await toData(n.img) : null})));
+  if (!live().length) return say('Todavía no hay notas que copiar');
+  const a = await Promise.all(live().map(async n => ({...n, img:n.img ? await toData(n.img) : null})));
   const f = new File([JSON.stringify({app:'btc-diario', v:1, notas:a})], 'day-trading-'+dayKey(Date.now())+'.json', {type:'application/json'});
   if (matchMedia('(pointer:coarse)').matches && navigator.canShare?.({files:[f]})) try { await navigator.share({files:[f]}); return } catch (e) { if (e.name === 'AbortError') return }
   const u = URL.createObjectURL(f); el('a', {href:u, download:f.name}).click(); setTimeout(() => URL.revokeObjectURL(u), 60000);
@@ -598,13 +626,129 @@ $('file').onchange = async e => {
     const j = JSON.parse(await f.text()); if (j.app !== 'btc-diario' || !Array.isArray(j.notas)) throw 0;
     const got = j.notas.map(n => { if (typeof n.id !== 'string' || !Number.isFinite(n.at)) throw 0; let img = null;
       if (n.img){ const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(n.img); if (!m) throw 0; img = new Blob([Uint8Array.from(atob(m[1]), c => c.charCodeAt(0))], {type:'image/jpeg'}) }
-      return {id:n.id, at:n.at, mod:+n.mod || n.at, tf:String(n.tf), price:+n.price || 0, text:String(n.text || ''), img} });
+      return {id:n.id, at:n.at, mod:+n.mod || n.at, tf:String(n.tf), price:+n.price || 0, text:String(n.text || ''), img, pic:!!img} });
     // si una nota está en los dos lados, queda la editada más tarde
-    const add = got.filter(n => { const o = notes.find(i => i.id === n.id); return !o || n.mod > o.mod });
+    const add = got.filter(n => { const o = notes.find(i => i.id === n.id); if (o?.del) n.mod = Date.now(); return !o || o.del || n.mod > o.mod });
     await write(s => add.forEach(n => s.put(n)));
-    const ids = new Set(add.map(n => n.id)); notes = [...notes.filter(n => !ids.has(n.id)), ...add]; draw(); say(add.length+(add.length === 1 ? ' nota cargada' : ' notas cargadas'));
+    const ids = new Set(add.map(n => n.id)); notes = [...notes.filter(n => !ids.has(n.id)), ...add]; draw(); later(); say(add.length+(add.length === 1 ? ' nota cargada' : ' notas cargadas'));
   } catch { say('Ese archivo no es una copia válida. No se cambió nada') }
 };
+/* ---------- Sincronización con un repositorio privado de GitHub ----------
+   dibujos.json, notas/<id>.json y capturas/<id>.jpg. En cada nota o dibujo gana el cambio más reciente. */
+const REPO = 'grafico-btc-datos';
+let cloud = store.get('nube', null), busy = false, again = false, syncT, stale = false;
+const saveCloud = () => store.set('nube', cloud);
+function later(ms = 3000){ if (!cloud) return; clearTimeout(syncT); syncT = setTimeout(syncNow, ms) }
+class Gh extends Error { constructor(code){ super('GitHub '+code); this.code = code } }
+async function gh(path, o = {}, token = cloud.token){
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 30000);
+  try {
+    const q = await fetch('https://api.github.com/'+path, {method:o.method || 'GET', cache:'no-store', signal:c.signal,
+      headers:{Authorization:'Bearer '+token, Accept:o.raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json'}, body:o.body && JSON.stringify(o.body)});
+    if (!q.ok) throw new Gh(q.status);
+    return o.raw ? await q.blob() : await q.json();
+  } finally { clearTimeout(t) }
+}
+const at = p => `repos/${cloud.owner}/${REPO}/${p}`;
+const readBlob = sha => gh(at('git/blobs/'+sha), {raw:true});
+async function putFile(files, path, blob){
+  const b64 = (await toData(blob)).split(',')[1];
+  const q = await gh(at('contents/'+path), {method:'PUT', body:{message:'Guardar', content:b64, ...(files[path] ? {sha:files[path]} : {})}});
+  files[path] = q.content.sha;
+}
+const asJson = o => new Blob([JSON.stringify(o)], {type:'application/json'});
+async function pool(list, f){ const q = [...list]; await Promise.all(Array.from({length:5}, async () => { while (q.length) await f(q.shift()) })) }
+const why = e => e.code === 401 ? 'La clave ya no es válida. Crea otra y vuelve a conectar' : e.code === 403 ? 'La clave no tiene permiso para guardar. Revisa Contents: Read and write' :
+  e.code === 404 ? 'No se encuentra '+REPO+' con esta clave' : e.code === 409 || e.code === 422 ? 'Terminando de sincronizar' : 'Sin conexión con GitHub. Se guardará aquí y se subirá después';
+function syncText(t){ $('ss').textContent = t; $('cm').textContent = t }
+
+async function syncNow(){
+  if (!cloud) return; if (busy) return void (again = true);
+  busy = true; clearTimeout(syncT); const me = cloud; syncText('Sincronizando');
+  try {
+    await ready; if (!base) throw Error();
+    let tree = []; try { tree = (await gh(at(`git/trees/${encodeURIComponent(cloud.branch)}?recursive=1`))).tree } catch (e) { if (e.code !== 409) throw e } // 409: repositorio aún vacío
+    const files = Object.fromEntries(tree.filter(f => f.type === 'blob').map(f => [f.path, f.sha]));
+    await syncDrawings(files); if (me !== cloud) return;
+    let changed = false; const byId = new Map(notes.map(n => [n.id, n]));
+    await pool(Object.keys(files).filter(p => /^notas\/[a-z0-9]+\.json$/i.test(p)), async p => {
+      const id = p.slice(6,-5); if (cloud.sha[p] === files[p] && byId.has(id)) return;
+      if (document.activeElement?.id === 'n-'+id || cur?.id === id) return; // se está escribiendo aquí: se une en la siguiente vuelta
+      const j = JSON.parse(await (await readBlob(files[p])).text());
+      if (me !== cloud || j.id !== id || !Number.isFinite(j.at) || !Number.isFinite(j.mod)) return;
+      const n = byId.get(id);
+      if (!n || j.mod > n.mod){
+        const v = {id, at:j.at, mod:j.mod, tf:String(j.tf), price:+j.price || 0, text:String(j.text || ''), pic:!!j.pic, del:!!j.del, img:j.del ? null : n?.img || null};
+        await write(s => s.put(v)); if (n) Object.assign(n, v); else { notes.push(v); byId.set(id, v) } changed = true;
+      }
+      cloud.sha[p] = files[p]; cloud.up[id] = Math.max(cloud.up[id] || 0, j.mod);
+    });
+    await pool(notes.filter(n => !n.del && n.pic && !n.img && files[`capturas/${n.id}.jpg`]), async n => {
+      const b = await readBlob(files[`capturas/${n.id}.jpg`]); n.img = new Blob([b], {type:'image/jpeg'}); await write(s => s.put(n)); changed = true });
+    if (me !== cloud) return; saveCloud();
+    if (changed){ if ($('diary').hidden || document.activeElement?.tagName === 'TEXTAREA') stale = true; else draw() }
+    for (const n of [...notes]){
+      const p = `notas/${n.id}.json`, i = `capturas/${n.id}.jpg`, m = n.mod;
+      if (!n.del && n.img && !files[i]) await putFile(files, i, n.img);
+      if (m > (cloud.up[n.id] || 0) || !files[p]){
+        await putFile(files, p, asJson({id:n.id, at:n.at, mod:m, tf:n.tf, price:n.price, text:n.text, pic:!!(n.pic || n.img), del:!!n.del}));
+        if (me !== cloud) return; cloud.sha[p] = files[p]; cloud.up[n.id] = m; saveCloud();
+      }
+      if (n.del && files[i]){ await gh(at('contents/'+i), {method:'DELETE', body:{message:'Borrar', sha:files[i]}}); delete files[i] }
+      if (me !== cloud) return;
+    }
+    syncText('Sincronizado a las '+hour(Date.now()));
+  } catch (e) { if (me === cloud){ syncText(why(e)); if (e.code === 409 || e.code === 422) again = true } }
+  finally { busy = false; if (again){ again = false; later(4000) } }
+}
+async function syncDrawings(files){
+  const p = 'dibujos.json'; let theirs = null;
+  if (files[p] && files[p] !== cloud.sha[p]){
+    theirs = JSON.parse(await (await readBlob(files[p])).text()).d || {};
+    if (drag || draft) return void (again = true);
+    let ch = false;
+    for (const id in theirs){
+      const t = theirs[id], m = marks[id]; if (!Number.isFinite(t?.mod) || m && m.mod >= t.mod) continue;
+      let d = null; if (t.j){ try { d = cleanItem(JSON.parse(t.j)) } catch {} if (!d || d.id !== id) continue }
+      const k = items.findIndex(i => i.id === id); if (d) k < 0 ? items.push(d) : items[k] = d; else if (k >= 0) items.splice(k, 1);
+      marks[id] = {j:d && JSON.stringify(d), mod:t.mod}; ch = true;
+    }
+    if (ch){ past = []; future = []; store.set('items', items); store.set('marks', marks); ui() }
+    cloud.sha[p] = files[p];
+  }
+  const mine = JSON.stringify(marks);
+  if (!files[p] || cloud.dib !== mine){
+    const same = theirs && Object.keys(marks).length === Object.keys(theirs).length && Object.keys(marks).every(id => theirs[id]?.mod === marks[id].mod);
+    if (!same){ await putFile(files, p, asJson({v:1, d:marks})); cloud.sha[p] = files[p] }
+    cloud.dib = mine;
+  }
+}
+function cloudUi(){
+  $('c0').hidden = !!cloud; $('c1').hidden = !cloud; $('sb').textContent = cloud ? 'Sincronización' : 'Conectar';
+  if (!cloud) $('ss').textContent = 'Guardado solo en este dispositivo';
+  $('bt').textContent = cloud ? 'Tus notas y dibujos se guardan en tu repositorio privado y en este dispositivo.' : 'Las notas se guardan solo en este dispositivo. Haz una copia de vez en cuando; también sirve para pasarlas a otro.';
+}
+$('sb').onclick = () => { $('cm').textContent = cloud ? $('ss').textContent : ''; $('cd').showModal() };
+document.querySelectorAll('.cx').forEach(b => b.onclick = () => $('cd').close());
+$('cgo').onclick = async () => {
+  const token = $('ck').value.trim(); if (!/^[\w]{20,}$/.test(token)) return void ($('cm').textContent = 'Pega la clave completa');
+  $('cgo').disabled = true; $('cm').textContent = 'Comprobando la clave';
+  try {
+    const login = (await gh('user', {}, token)).login, host = location.hostname.endsWith('.github.io') ? location.hostname.split('.')[0] : '';
+    let q = null; for (const o of new Set([login, host].filter(Boolean))) try { q = await gh(`repos/${o}/${REPO}`, {}, token); break } catch (e) { if (e.code !== 404) throw e }
+    if (!q) throw new Gh(404);
+    if (!q.private) return void ($('cm').textContent = REPO+' es público y cualquiera vería tus notas. Cámbialo a privado en GitHub y vuelve a intentarlo');
+    cloud = {token, owner:q.owner.login, branch:q.default_branch || 'main', sha:{}, up:{}, dib:''}; saveCloud(); $('ck').value = ''; cloudUi(); await syncNow();
+  } catch (e) { $('cm').textContent = e.code ? why(e) : 'No se pudo conectar con GitHub. Revisa tu internet' }
+  finally { $('cgo').disabled = false }
+};
+$('cnow').onclick = syncNow;
+$('ccp').onclick = async () => { try { await navigator.clipboard.writeText(cloud.token); $('cm').textContent = 'Clave copiada. Pásala solo a tu otro dispositivo' } catch { $('cm').textContent = 'No se pudo copiar en este navegador' } };
+$('coff').onclick = () => { cloud = null; clearTimeout(syncT); try { localStorage.removeItem('btc.nube') } catch {} cloudUi(); $('cm').textContent = 'Desconectado. Tus notas siguen en este dispositivo y en GitHub' };
+setInterval(() => { if (!document.hidden) later(0) }, 30000);
+addEventListener('visibilitychange', () => later(document.hidden ? 0 : 200)); addEventListener('online', () => later(0));
+cloudUi(); later(500);
+
 ui(); frame(); open(tf); day();
 }
 </script>

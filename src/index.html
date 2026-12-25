@@ -70,6 +70,8 @@ article{background:var(--pan);border:1px solid var(--line);border-radius:10px;pa
 .meta{display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px;font-variant-numeric:tabular-nums}.meta b{font-size:17px}.meta span{color:var(--dim);font-size:14px}.meta .ac{margin-left:auto;display:flex}
 .pic{display:block;width:100%;padding:0;min-height:0;margin:6px 0 10px}.pic img{display:block;width:100%;max-height:420px;object-fit:contain;border-radius:6px;background:var(--bg)}
 article textarea,#nx{font:16px/1.5 inherit;font-family:inherit;height:auto;min-height:84px;field-sizing:content;max-height:none}
+#sy{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;color:var(--dim);font-size:14px}#sb{color:var(--ink);border:1px solid var(--line)}
+#cd ol{margin:0 0 14px;padding-left:20px}#cd li{display:list-item;border:0;padding:5px 0}#cd a{color:#7cc4ff}#ck{width:100%;height:46px;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:0 12px;font-size:16px;margin-bottom:10px}#cgo{background:var(--ink);color:var(--bg);font-weight:600}
 .nada{color:var(--dim);max-width:44ch;margin:36px auto;text-align:center}
 #bk{border-top:1px solid var(--line);margin-top:32px;padding-top:16px;color:var(--dim);font-size:14px}#bk p{margin:0}#bk button{color:var(--ink)}
 #ni{display:block;width:100%;max-height:38vh;object-fit:contain;margin:8px 0 10px;border-radius:6px}#nx{height:100px;max-height:30vh}
@@ -109,14 +111,26 @@ textarea{width:100%;height:110px;background:var(--bg);color:var(--ink);border:1p
 </main>
 <section id="diary" aria-label="Day trading" hidden><div id="dw">
 <div id="dh"><input id="q" type="search" placeholder="Buscar en tus notas" aria-label="Buscar en tus notas"><button id="add">Nueva nota</button></div>
+<div id="sy"><span id="ss" role="status"></span><button id="sb">Conectar</button></div>
 <div id="days"></div><button id="more" hidden>Ver anteriores</button>
-<div id="bk"><p>Las notas se guardan solo en este dispositivo. Haz una copia de vez en cuando; también sirve para pasarlas a otro.</p>
+<div id="bk"><p id="bt"></p>
 <div class="row"><button id="exp">Guardar copia</button><button id="imp">Cargar copia</button><input id="file" type="file" accept=".json,application/json" hidden></div></div>
 </div></section>
 <div id="msg" role="status" hidden></div></div>
 <dialog id="nd" aria-labelledby="nt"><h2 id="nt">Captura guardada en Day trading</h2><img id="ni" alt="Captura del gráfico">
 <textarea id="nx" placeholder="¿Qué pasó? Por qué entraste, qué viste, qué aprendiste" aria-label="Nota de la captura"></textarea>
 <div class="row"><button id="ns">Guardar nota</button><button id="nl">Escribir después</button></div></dialog>
+<dialog id="cd" aria-labelledby="ct"><h2 id="ct">Ver todo en la computadora y el celular</h2>
+<div id="c0"><p>Tus notas, capturas y dibujos se guardan en un repositorio privado de tu cuenta de GitHub.</p>
+<ol><li><a href="https://github.com/new?name=grafico-btc-datos&amp;visibility=private" target="_blank" rel="noopener">Crea el repositorio privado</a> con el nombre <b>grafico-btc-datos</b>. Solo la primera vez.</li>
+<li><a href="https://github.com/settings/personal-access-tokens/new?name=Grafico%20BTC&amp;description=Notas%20y%20dibujos&amp;contents=write&amp;expires_in=366" target="_blank" rel="noopener">Crea la clave</a>. En <b>Repository access</b> elige <b>Only select repositories</b> y marca solo <b>grafico-btc-datos</b>. En permisos, <b>Contents</b> debe decir <b>Read and write</b>.</li>
+<li>Copia la clave y pégala aquí.</li></ol>
+<input id="ck" type="password" placeholder="github_pat_…" aria-label="Clave de GitHub" autocomplete="off" autocapitalize="off" spellcheck="false">
+<p>La clave se guarda solo en este dispositivo. No la compartas con nadie.</p>
+<div class="row"><button id="cgo">Conectar</button><button class="cx">Cerrar</button></div></div>
+<div id="c1"><p>Este dispositivo está conectado. En el otro, abre esta misma ventana y pega la misma clave.</p>
+<div class="row"><button id="cnow">Sincronizar ahora</button><button id="ccp">Copiar clave</button><button id="coff">Desconectar</button><button class="cx">Cerrar</button></div></div>
+<p id="cm" role="status" style="margin:12px 0 0"></p></dialog>
 <dialog id="full" aria-label="Captura ampliada"><button id="fc" aria-label="Cerrar captura"><img id="fi" alt="Captura del gráfico"></button></dialog>
 <dialog id="dlg" aria-labelledby="dt"><h2 id="dt">Pasar dibujos a otro dispositivo</h2>
 <p>Copia este código y envíatelo. En el otro dispositivo abre esta ventana, pégalo aquí y pulsa Cargar.</p>
