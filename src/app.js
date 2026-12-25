@@ -459,7 +459,10 @@ const hour = t => { const d = new Date(t); return two(d.getHours())+':'+two(d.ge
 const longDay = t => new Date(t).toLocaleDateString('es-MX', {weekday:'long', day:'numeric', month:'long', year:'numeric'});
 function dayName(t){ const d = new Date(), k = dayKey(t); if (k === dayKey(d)) return 'Hoy'; d.setDate(d.getDate()-1); return k === dayKey(d) ? 'Ayer' : '' }
 const label = id => TFS.find(x => x[0] === id)?.[1] || '';
-const fresh = () => { const at = Date.now(); return {id:at.toString(36)+Math.random().toString(36).slice(2,8), at, mod:at, tf:tf[0], price:bars[bars.length-1]?.close || 0, text:'', img:null, pic:false} };
+const fresh = () => { const at = Date.now(); return {id:at.toString(36)+Math.random().toString(36).slice(2,8), at, mod:at, tf:tf[0], price:bars[bars.length-1]?.close || 0, text:'', img:null, pic:false, res:''} };
+// resultado de la operación: 'g' ganada, 'p' perdida, '' sin marcar
+const cleanRes = v => v === 'g' || v === 'p' ? v : '';
+const RES = [['g','Ganada'],['p','Perdida']];
 const live = () => notes.filter(n => !n.del);
 
 async function snap(){
@@ -474,7 +477,7 @@ async function snap(){
   n.img = await new Promise(r => o.toBlob(r, 'image/jpeg', .9));
   n.pic = !!n.img; if (!n.img || !await keep(n)) return;
   notes.push(n); cur = n; navigator.storage?.persist?.().catch(() => {});
-  $('nx').value = ''; URL.revokeObjectURL($('ni').src); $('ni').src = URL.createObjectURL(n.img); $('nd').showModal();
+  $('nx').value = ''; $('nr').replaceChildren(marker(n)); URL.revokeObjectURL($('ni').src); $('ni').src = URL.createObjectURL(n.img); $('nd').showModal();
 }
 $('shot').onclick = snap;
 $('ns').onclick = async () => { cur.text = $('nx').value.trim(); cur.mod = Date.now(); if (await keep(cur)){ $('nd').close(); say('Nota guardada en Day trading') } };
@@ -483,6 +486,17 @@ $('nl').onclick = () => $('nd').close();
 $('nd').addEventListener('close', () => { const t = $('nx').value.trim(); if (cur && t !== cur.text){ cur.text = t; cur.mod = Date.now(); keep(cur) } cur = null });
 let nxT; $('nx').oninput = () => { clearTimeout(nxT); const n = cur; nxT = setTimeout(() => { if (n !== cur || !n) return; n.text = $('nx').value; n.mod = Date.now(); keep(n) }, 400) };
 
+function marker(n, after){
+  const box = el('div', {className:'res'}), bs = RES.map(([v,t]) => el('button', {textContent:t})); box.setAttribute('role','group'); box.setAttribute('aria-label','Resultado');
+  const show = () => bs.forEach((b,i) => b.setAttribute('aria-pressed', n.res === RES[i][0]));
+  bs.forEach((b,i) => b.onclick = async () => { const was = n.res || ''; n.res = was === RES[i][0] ? '' : RES[i][0]; n.mod = Date.now(); show(); if (!await keep(n)){ n.res = was; show() } after?.() });
+  box.append(...bs); show(); return box;
+}
+let listed = [];
+function dayInfo(k){
+  const a = listed.filter(i => dayKey(i.at) === k), c = a.length, w = a.filter(i => i.res === 'g').length, l = a.filter(i => i.res === 'p').length;
+  return c+(c === 1 ? ' nota' : ' notas')+(w ? ', '+w+(w === 1 ? ' ganada' : ' ganadas') : '')+(l ? ', '+l+(l === 1 ? ' perdida' : ' perdidas') : '');
+}
 function card(n){
   const st = el('span', {role:'status'}), box = el('textarea', {value:n.text, placeholder:'¿Qué pasó?', id:'n-'+n.id}); box.setAttribute('aria-label', 'Nota de las '+hour(n.at));
   let t; const put = async () => { clearTimeout(t); if (box.value === n.text) return; n.text = box.value; n.mod = Date.now(); st.textContent = await keep(n) ? 'Guardado' : 'Sin guardar' };
@@ -494,15 +508,15 @@ function card(n){
   const a = el('article', {}, el('div', {className:'meta'}, el('b', {textContent:hour(n.at)}), el('span', {textContent:n.pic || n.img ? label(n.tf) : 'Nota'}), el('span', {textContent:n.price ? money(n.price) : ''}), st, el('div', {className:'ac'}, x, no)));
   if (n.img){ const u = URL.createObjectURL(n.img); urls.push(u); const b = el('button', {className:'pic'}, el('img', {src:u, alt:'Captura del gráfico de '+label(n.tf), loading:'lazy'})); b.setAttribute('aria-label','Ampliar captura'); b.onclick = () => { $('fi').src = u; $('full').showModal() }; a.append(b) }
   else if (n.pic) a.append(el('p', {className:'nada', textContent:'La captura todavía no se ha descargado.'}));
-  a.append(box); return a;
+  a.append(box, marker(n, () => { const h = document.getElementById('d-'+dayKey(n.at)); if (h) h.textContent = h.dataset.l+dayInfo(dayKey(n.at)) })); return a;
 }
 const plain = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 function draw(){
   const old = urls; urls = []; stale = false; dayDrawn = dayKey(Date.now());
-  const q = plain($('q').value.trim()), all = live().filter(n => !q || plain(n.text+' '+label(n.tf)+' '+longDay(n.at)+' '+dayName(n.at)).includes(q)).sort((a,b) => b.at-a.at), out = [];
-  let k = ''; for (const n of all.slice(0, shown)){
-    if (dayKey(n.at) !== k){ k = dayKey(n.at); const c = all.filter(i => dayKey(i.at) === k).length, d = dayName(n.at), l = longDay(n.at);
-      out.push(el('h2', {className:'day'}, d || l[0].toUpperCase()+l.slice(1), el('span', {textContent:(d ? l+', ' : '')+c+(c === 1 ? ' nota' : ' notas')}))) }
+  const q = plain($('q').value.trim()), all = live().filter(n => !q || plain(n.text+' '+(n.res === 'g' ? 'ganada ' : n.res === 'p' ? 'perdida ' : '')+label(n.tf)+' '+longDay(n.at)+' '+dayName(n.at)).includes(q)).sort((a,b) => b.at-a.at), out = [];
+  listed = all; let k = ''; for (const n of all.slice(0, shown)){
+    if (dayKey(n.at) !== k){ k = dayKey(n.at); const d = dayName(n.at), l = longDay(n.at), lead = d ? l+', ' : '';
+      const sp = el('span', {id:'d-'+k, textContent:lead+dayInfo(k)}); sp.dataset.l = lead; out.push(el('h2', {className:'day'}, d || l[0].toUpperCase()+l.slice(1), ' ', sp)) }
     out.push(card(n));
   }
   if (!out.length) out.push(el('p', {className:'nada', textContent:q ? 'Ninguna nota coincide con la búsqueda.' : 'Aquí se guardan tus notas, separadas por día. En el gráfico toca Captura para guardar una imagen con tus dibujos y escribir qué pasó.'}));
@@ -537,7 +551,7 @@ $('file').onchange = async e => {
     const j = JSON.parse(await f.text()); if (j.app !== 'btc-diario' || !Array.isArray(j.notas)) throw 0;
     const got = j.notas.map(n => { if (typeof n.id !== 'string' || !Number.isFinite(n.at)) throw 0; let img = null;
       if (n.img){ const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(n.img); if (!m) throw 0; img = new Blob([Uint8Array.from(atob(m[1]), c => c.charCodeAt(0))], {type:'image/jpeg'}) }
-      return {id:n.id, at:n.at, mod:+n.mod || n.at, tf:String(n.tf), price:+n.price || 0, text:String(n.text || ''), img, pic:!!img} });
+      return {id:n.id, at:n.at, mod:+n.mod || n.at, tf:String(n.tf), price:+n.price || 0, text:String(n.text || ''), img, pic:!!img, res:cleanRes(n.res)} });
     // si una nota está en los dos lados, queda la editada más tarde
     const add = got.filter(n => { const o = notes.find(i => i.id === n.id); if (o?.del) n.mod = Date.now(); return !o || o.del || n.mod > o.mod });
     await write(s => add.forEach(n => s.put(n)));
@@ -589,7 +603,7 @@ async function syncNow(){
       if (me !== cloud || j.id !== id || !Number.isFinite(j.at) || !Number.isFinite(j.mod)) return;
       const n = byId.get(id);
       if (!n || j.mod > n.mod){
-        const v = {id, at:j.at, mod:j.mod, tf:String(j.tf), price:+j.price || 0, text:String(j.text || ''), pic:!!j.pic, del:!!j.del, img:j.del ? null : n?.img || null};
+        const v = {id, at:j.at, mod:j.mod, tf:String(j.tf), price:+j.price || 0, text:String(j.text || ''), pic:!!j.pic, res:cleanRes(j.res), del:!!j.del, img:j.del ? null : n?.img || null};
         await write(s => s.put(v)); if (n) Object.assign(n, v); else { notes.push(v); byId.set(id, v) } changed = true;
       }
       cloud.sha[p] = files[p]; cloud.up[id] = Math.max(cloud.up[id] || 0, j.mod);
@@ -602,7 +616,7 @@ async function syncNow(){
       const p = `notas/${n.id}.json`, i = `capturas/${n.id}.jpg`, m = n.mod;
       if (!n.del && n.img && !files[i]) await putFile(files, i, n.img);
       if (m > (cloud.up[n.id] || 0) || !files[p]){
-        await putFile(files, p, asJson({id:n.id, at:n.at, mod:m, tf:n.tf, price:n.price, text:n.text, pic:!!(n.pic || n.img), del:!!n.del}));
+        await putFile(files, p, asJson({id:n.id, at:n.at, mod:m, tf:n.tf, price:n.price, text:n.text, pic:!!(n.pic || n.img), res:cleanRes(n.res), del:!!n.del}));
         if (me !== cloud) return; cloud.sha[p] = files[p]; cloud.up[n.id] = m; saveCloud();
       }
       if (n.del && files[i]){ await gh(at('contents/'+i), {method:'DELETE', body:{message:'Borrar', sha:files[i]}}); delete files[i] }
@@ -659,6 +673,12 @@ $('coff').onclick = () => { cloud = null; clearTimeout(syncT); try { localStorag
 setInterval(() => { if (!document.hidden) later(0) }, 30000);
 addEventListener('visibilitychange', () => later(document.hidden ? 0 : 200)); addEventListener('online', () => later(0));
 cloudUi(); later(500);
+
+// Chrome avisa cuando la página se puede instalar como app
+let ask = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); ask = e; $('inst').hidden = false });
+$('inst').onclick = async () => { const e = ask; ask = null; $('inst').hidden = true; if (e){ e.prompt(); await e.userChoice } };
+addEventListener('appinstalled', () => { $('inst').hidden = true; say('App instalada. Búscala como BTC en tu teléfono') });
 
 ui(); frame(); open(tf); day();
 }
