@@ -47,7 +47,11 @@ h1{font-size:13px;line-height:1.3;font-weight:500;color:var(--dim)}
 /* Operación, estadísticas y riesgo */
 #vr i{font-style:normal}#ct{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0 18px}#ct[hidden]{display:none}#ct button{text-align:left;padding:10px 14px;border:1px solid var(--line);border-radius:14px;line-height:1.35}#ct button span{display:block;color:var(--dim);font-size:14px;font-weight:400}#ct b{font-size:18px;font-variant-numeric:tabular-nums}#ct [aria-pressed=true]{border-color:var(--ink);background:var(--pan)}
 #vf p{color:var(--dim);margin:6px 0 14px}#vf h3{font-size:18px;font-weight:650;margin:0}#vf .pz{display:grid;gap:8px;margin-bottom:14px}#vf .pz button{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left;white-space:normal;padding:12px 14px;border:1px solid var(--line);border-radius:14px}#vf .pz span{color:var(--dim);font-weight:400;font-size:14px;text-align:right}
-.cta{display:flex;gap:4px;margin-top:10px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:3px}.cta button{flex:1;min-height:38px;color:var(--dim)}.cta [aria-pressed=true]{color:var(--ink);background:var(--sel)}.st{margin-top:12px;padding:12px 14px;border-radius:12px;background:var(--pan)}
+.cta select{max-width:220px;height:44px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:0 10px;font:inherit;font-size:16px;color:var(--ink)}.st{margin-top:12px;padding:12px 14px;border-radius:12px;background:var(--pan)}
+.ok{--c:#2fb59a}.mid{--c:#e0a526}.bad{--c:#f0574b}.st.mid{background:color-mix(in srgb,var(--c) 20%,var(--bg));color:var(--ink)!important;border-left:4px solid var(--c)}
+#vl{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;margin:-8px 0 18px}#vl button{text-align:left;white-space:normal;padding:10px 12px;border-radius:14px;border:1px solid var(--line);line-height:1.35}#vl [aria-pressed=true]{border-color:var(--ink);background:var(--pan)}#vl span,#vl em{display:block;font-weight:400;font-size:14px;font-style:normal}#vl em{font-size:13px;color:var(--dim)}#vl b{font-size:17px}#vl [data-new]{border:1px dashed var(--line);background:none;text-align:center}#vl [data-new] b{font-size:15px}
+#ve .lm{margin-bottom:8px;padding:12px 14px;border-radius:12px;background:color-mix(in srgb,var(--c,var(--dim)) 16%,var(--bg))}#ve .lm i{background:color-mix(in srgb,var(--c,var(--dim)) 26%,var(--bg))}#ve .lm i b{background:var(--c,var(--ink))}#ve .lm p span:last-child{color:var(--ink)}#ve .lm em{display:block;font-style:normal;font-size:14px;margin-top:6px}
+#vf h4{margin:18px 0 8px;font-size:15px;font-weight:600}.wz{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}.wz button{border:1px solid var(--line);border-radius:12px;padding:10px 12px;white-space:normal;line-height:1.3}.wz span{display:block;color:var(--dim);font-size:13px;font-weight:400}.wz [aria-pressed=true]{border-color:var(--ink);background:var(--pan)}#vf .kp{margin:0 0 6px}#vf .kp dd{font-size:16px}#vf [data-ok]{background:var(--ink);color:var(--bg);font-weight:600;margin-top:6px}
 #kinds [data-tool=trade]{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:12px}
 #eb #er{width:auto;padding:0 14px;font-weight:600}
 #e4{display:flex;gap:6px;padding:6px;border-top:1px solid var(--line)}#e4 button{flex:1;padding:6px 8px;white-space:normal;line-height:1.3;color:#06231d;background:#2fb59a;font-weight:600}#e4 button+button{background:#f0574b;color:#2b0704}
@@ -58,12 +62,12 @@ h1{font-size:13px;line-height:1.3;font-weight:500;color:var(--dim)}
 .bk{font-size:36px;font-weight:700;letter-spacing:-.02em;line-height:1.15;margin-top:6px}.bk+p{font-weight:600}.sub{color:var(--dim);font-size:14px}
 #eq{position:relative;margin-top:14px;touch-action:pan-y}#eq svg{display:block;width:100%;height:210px}#eq text{fill:var(--dim);font-size:12px}#tip{position:absolute;top:0;background:var(--ink);color:var(--bg);border-radius:8px;padding:6px 10px;font-size:13px;pointer-events:none;white-space:nowrap}
 .kp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border-radius:14px;overflow:hidden;margin:20px 0 0}.kp div{background:var(--pan);padding:12px 14px}.kp dt{color:var(--dim);font-size:13px}.kp dd{margin:0;font-size:20px;font-weight:650}
-.lm{margin-bottom:16px}.lm p{display:flex;justify-content:space-between;gap:12px}.lm p span:last-child{color:var(--dim);text-align:right}.lm i{display:block;height:8px;border-radius:4px;background:var(--sel);margin-top:6px;overflow:hidden}.lm b{display:block;height:100%;border-radius:4px;background:var(--ink)}.lm.bad b{background:#f0574b}.lm.ok b{background:#2fb59a}
+.lm{margin-bottom:16px}.lm p{display:flex;justify-content:space-between;gap:12px}.lm p span:last-child{color:var(--dim);text-align:right}.lm i{display:block;height:8px;border-radius:4px;background:var(--sel);margin-top:6px;overflow:hidden}.lm i b{display:block;height:100%;border-radius:4px;background:var(--ink)}.lm.bad i b{background:#f0574b}.lm.ok i b{background:#2fb59a}
 .ch{display:flex;align-items:center;margin:30px 0 8px}.ch h3{margin:0!important;flex:1}.ch button{width:44px;padding:0;display:grid;place-items:center}
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.cal>*{border-radius:8px;min-height:54px;padding:4px 2px;text-align:center;font-size:12px;white-space:nowrap;overflow:hidden}.cal span{display:block;color:var(--dim);font-size:12px;font-weight:400}.cal b{display:block;font-size:13px;font-weight:650}.cal>small{min-height:0;color:var(--dim)}.cal .d{background:var(--pan)}.cal .g{background:color-mix(in srgb,#2fb59a 26%,var(--bg))}.cal .p{background:color-mix(in srgb,#f0574b 26%,var(--bg))}.cal button span{color:var(--ink)}.cal .hoy{outline:2px solid var(--ink);outline-offset:-2px}.cal .w{display:none}
 .tr{display:grid;grid-template-columns:1fr 1fr 1fr 1.4fr;gap:8px;padding:10px 0;border-top:1px solid var(--line)}.tr:first-child{border:0}.tr span:nth-child(n+2){text-align:right}
 .fl{display:flex;align-items:center;gap:8px;min-height:62px;padding:8px 0;cursor:pointer}.fl+.fl{border-top:1px solid var(--line)}.fl div{flex:1}.fl span{display:block;color:var(--dim);font-size:13px}.fl b{color:var(--dim);font-weight:400}
-.fl input,.lvl input{width:96px;height:44px;background:var(--pan);border:1px solid var(--line);border-radius:8px;padding:0 10px;font-size:16px;text-align:right}#r-banco{width:130px}
+.fl input,.lvl input{width:96px;height:44px;background:var(--pan);border:1px solid var(--line);border-radius:8px;padding:0 10px;font-size:16px;text-align:right}#r-banco,#r-ret{width:130px}#vr #r-nombre{width:180px;text-align:left}
 .lvl{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:14px;padding:4px 14px 4px 4px;margin-bottom:8px}.lvl:has([aria-pressed=true]){border-color:var(--ink);background:var(--pan)}
 .lvl button{flex:1;display:grid;grid-template-columns:22px 1fr;gap:0 12px;align-items:center;text-align:left;white-space:normal;padding:10px;background:none!important;font-weight:400}.lvl button::before{content:"";grid-row:1/3;box-sizing:border-box;width:20px;height:20px;border-radius:50%;border:2px solid var(--dim)}.lvl button[aria-pressed=true]::before{border:6px solid var(--ink)}.lvl button b{font-size:16px}.lvl button span{color:var(--dim);font-size:14px;grid-column:2}.lvl input{width:62px;background:var(--bg)}
 #r-auto{margin-bottom:10px}#adv{display:flex;align-items:center;gap:14px;background:var(--pan);border-radius:14px;padding:14px;margin-top:14px}#adv>div{flex:1}#adv p{color:var(--dim);margin-top:2px}#adv-b,#flip-b{background:var(--ink);color:var(--bg);font-weight:600}
@@ -217,27 +221,31 @@ article:has(.pic){display:grid;grid-template:auto 1fr auto/minmax(0,1.4fr) minma
 <div id="bk"><p id="bt"></p>
 <div class="row"><button id="exp">Guardar copia</button><button id="imp">Cargar copia</button><input id="file" type="file" accept=".json,application/json" hidden></div></div></div>
 <div id="ct" role="group" aria-label="Cuenta" hidden><button data-c="p"><span>Mi dinero</span><b></b></button><button data-c="f"><span>Fondeo</span><b></b></button></div>
+<div id="vl" role="group" aria-label="Cuentas de fondeo" hidden></div>
 <div id="vf" hidden></div>
 <div id="ve" hidden></div>
 <div id="vr" hidden>
+<label class="fl pf"><div>Nombre de la cuenta</div><input id="r-nombre" maxlength="40" autocomplete="off"></label>
 <label class="fl"><div><i id="r-bt">Banco inicial</i><span id="r-now"></span></div><b>$</b><input id="r-banco" inputmode="decimal" autocomplete="off"></label>
 <div id="adv"><div><b>Recomendación</b><p id="adv-t"></p></div><button id="adv-b"></button></div>
-<h3>Nivel de riesgo</h3>
+<h3 id="r-nt">Nivel de riesgo</h3><p id="r-ntt" class="sub" hidden>Entre más rápido, más fácil es quemarla. Ningún plazo está garantizado.</p>
 <button id="r-auto" class="opt sx"><div><i id="r-at">Ajustar a mi banco</i><span id="r-autot"></span></div></button>
 <div id="lvls"></div>
-<p id="r-op"></p><button id="r-add">Poner operación en el gráfico</button>
+<p id="r-nb" class="st mid" hidden>Lucid no ofrece Bitcoin, por eso aquí no se calculan contratos. Usa estos montos como guía en otros futuros.</p>
+<p id="r-op" class="bt"></p><button id="r-add" class="bt">Poner operación en el gráfico</button>
 <h3>Moneda 50/50</h3>
 <div id="flip"><img id="coin" src="btc-192.png" alt="" width="84" height="84"><div><p id="flip-t" role="status"></p><div class="row"><button id="flip-b">Lanzar moneda</button><button id="flip-y" hidden>Usar all in</button><button id="flip-n" hidden></button></div></div></div>
 <h3>Reglas de tu cuenta</h3>
 <label class="fl"><div>Meta de ganancia<span id="r-metat"></span></div><input id="r-meta" inputmode="decimal" autocomplete="off"><b class="u">%</b></label>
 <label class="fl"><div>Pérdida máxima en un día<span id="r-diat"></span></div><input id="r-dia" inputmode="decimal" autocomplete="off"><b class="u">%</b></label>
 <label class="fl"><div>Pérdida máxima total<span id="r-totalt"></span></div><input id="r-total" inputmode="decimal" autocomplete="off"><b class="u">%</b></label>
-<button id="r-sigue" class="opt sx pf"><div>El límite sube con tus ganancias<span>Sigue tu mejor cierre del día y se detiene en el tamaño de la cuenta</span></div></button>
+<button id="r-sigue" class="opt sx pf"><div>El límite sube con tus ganancias<span>Sigue tu mejor cierre del día y se detiene cerca del saldo inicial</span></div></button>
 <label class="fl pf"><div>Consistencia<span>Tu mejor día no debe pasar de esto. Pon 0 si no aplica</span></div><input id="r-cons" inputmode="decimal" autocomplete="off"><b>%</b></label>
-<label class="fl pf"><div>Máximo de contratos<span>Pon 0 si no quieres límite</span></div><input id="r-tope" inputmode="decimal" autocomplete="off"></label>
-<label class="fl"><div><i id="r-lt"></i><span id="r-ltt"></span></div><input id="r-lote" inputmode="decimal" autocomplete="off"></label>
-<label class="fl"><div><i id="r-pt"></i><span id="r-ptt"></span></div><input id="r-paso" inputmode="decimal" autocomplete="off"></label>
-<p class="nt">Los cálculos no incluyen comisiones ni el spread. Si el precio salta tu stop, la pérdida puede ser mayor.</p><p class="nt pf">Las reglas de fondeo cambian. Compáralas con las de tu cuenta antes de confiarte. Los días se cuentan con la hora de tu teléfono.</p><button id="r-new" class="pf">Empezar otra cuenta de fondeo</button></div>
+<label class="fl pf fo"><div>Retiros<span>Total que ya retiraste. Con un retiro, el límite se queda fijo</span></div><b>$</b><input id="r-ret" inputmode="decimal" autocomplete="off"></label>
+<label class="fl pf bt"><div>Máximo de contratos<span id="r-max"></span></div><input id="r-tope" inputmode="decimal" autocomplete="off"></label>
+<label class="fl bt"><div><i id="r-lt"></i><span id="r-ltt"></span></div><input id="r-lote" inputmode="decimal" autocomplete="off"></label>
+<label class="fl bt"><div><i id="r-pt"></i><span id="r-ptt"></span></div><input id="r-paso" inputmode="decimal" autocomplete="off"></label>
+<p class="nt">Los cálculos no incluyen comisiones ni el spread. Si el precio salta tu stop, la pérdida puede ser mayor.</p><p class="nt pf">Las reglas de fondeo cambian. Compáralas con las de tu cuenta antes de confiarte. Los días se cuentan con la hora de tu teléfono.</p><button id="r-new" class="pf">Quitar esta cuenta</button></div>
 </div></section>
 <section id="look" class="pn" aria-label="Ajustes" hidden>
 <div class="pt"><h2>Ajustes</h2><button id="lc" aria-label="Cerrar ajustes"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>

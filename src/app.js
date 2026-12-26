@@ -311,7 +311,7 @@ function paintTrade(d, a, b, on, P){
   g.strokeStyle = ink(); g.lineWidth = on ? 2 : 1.5; g.beginPath(); g.moveTo(x,a.y); g.lineTo(x+w,a.y); g.stroke();
   const f = d.fin?.r; if (f !== 'p') pill((f ? 'Ganaste ' : 'Ganas ')+usd(p.gain)+(f ? '' : ' en '+money(d.b.p)), m, b.y+up*20, '#2fb59a', '#06231d', P);
   if (f !== 'g') pill((f ? 'Perdiste ' : 'Pierdes ')+usd(p.risk)+(f ? '' : ' en '+money(d.s)), m, s-up*20, '#f0574b', '#2b0704', P);
-  pill(((d.fin ? d.fin.c === 'f' : isF()) ? 'Fondeo, ' : '')+(p.over ? 'mínimo' : LEVELS[p.n].toLowerCase()).replace(/^./, c => (d.fin ? d.fin.c === 'f' : isF()) ? c : c.toUpperCase())+', '+(d.fin ? lots(p.q, d.fin.l || 1, d.fin.c === 'f') : lots(p.q))+', 1:'+p.rr.toFixed(2), m, a.y+up*20, ink(), look.bg, P); g.strokeStyle = ink();
+  pill((d.fin ? d.fin.c === 'f' ? 'Fondeo, ' : '' : isF() ? acc.nombre.slice(0,18)+', ' : '')+(p.over ? 'mínimo' : LEVELS[p.n].toLowerCase()).replace(/^./, c => (d.fin ? d.fin.c === 'f' : isF()) ? c : c.toUpperCase())+', '+(d.fin ? d.fin.q ? lots(p.q, d.fin.l || 1, d.fin.c === 'f')+', ' : '' : acc.btc === false ? '' : lots(p.q)+', ')+'1:'+p.rr.toFixed(2), m, a.y+up*20, ink(), look.bg, P); g.strokeStyle = ink();
 }
 function paintMark(d, a, b, on, P){ // flecha, círculo y texto
   if (d.type === 'text'){
@@ -621,7 +621,7 @@ function cleanItem(d){
   if (d.id.startsWith('t_')) return base; // plantilla: solo estilo
   if (!okPt(d.a) || !ONE[d.type] && !okPt(d.b)) return null;
   if (d.type === 'trade' && !((d.s-d.a.p)*(d.b.p-d.a.p) < 0)) return null;
-  const f = d.type === 'trade' && d.fin && cleanRes(d.fin.r) && {r:d.fin.r, g:cleanUsd(d.fin.g), k:cleanUsd(d.fin.k), q:+d.fin.q || 0, n:[0,1,2,3].includes(d.fin.n) ? d.fin.n : 0, l:+d.fin.l > 0 ? +d.fin.l : 1, c:cleanCta(d.fin.c)};
+  const f = d.type === 'trade' && d.fin && cleanRes(d.fin.r) && {r:d.fin.r, g:cleanUsd(d.fin.g), k:cleanUsd(d.fin.k), q:+d.fin.q || 0, n:[0,1,2,3,4].includes(d.fin.n) ? d.fin.n : 0, l:+d.fin.l > 0 ? +d.fin.l : 1, c:cleanKind(d.fin.c)};
   return {...base, ...(d.lock === true ? {lock:true} : {}), ...(d.mute === true ? {mute:true} : {}), a:{t:d.a.t,p:d.a.p}, ...(ONE[d.type] ? {} : {b:{t:d.b.t,p:d.b.p}}), ...(d.type === 'trade' ? {s:d.s, ...(f ? {fin:f} : {})} : {})};
 }
 $('ld').onclick = () => {
@@ -632,7 +632,8 @@ $('ld').onclick = () => {
   $('dlg').close(); say(got.size+' dibujos cargados');
 };
 /* ---------- Cuenta, niveles de riesgo y operaciones ---------- */
-const LEVELS = ['Conservador','Mediano','Extremo','All in'];
+const LEVELS = ['Conservador','Mediano','Extremo','All in','Moderado']; // Moderado solo existe en fondeo: es el plan de 3 semanas
+const rank = n => [0,4,1,2,3].indexOf(n);
 // ajuste automático: hasta qué banco, porcentajes de cada nivel, pérdida máxima por día y total
 const TIERS = [[100,[5,10,20],20,40],[500,[2,5,10],10,20],[5000,[1,2,5],5,10],[Infinity,[.5,1,2],5,10]];
 const usd = v => '$'+money(Math.abs(v)), signed = v => (v < 0 ? '−' : '+')+usd(v), cls = v => v > 0 ? 'pos' : v < 0 ? 'neg' : '';
@@ -643,36 +644,77 @@ function cleanAcc(o){
   return {v:1, banco:n(o?.banco,1000,1,1e9), lote:n(o?.lote,1,1e-6,1e6), paso:n(o?.paso,.01,1e-6,1e3), nivel:[0,1,2,3].includes(o?.nivel) ? o.nivel : 0, auto:typeof o?.auto === 'boolean' ? o.auto : L.join() === '1,2,5' || !L.length, niveles:[1,2,5].map((d,i) => n(L[i],d,.01,100)), meta:n(o?.meta,10,.1,1e4), dia:n(o?.dia,5,.1,100), total:n(o?.total,10,.1,100), mod:n(o?.mod,0,0,1e15)};
 }
 // La cuenta de fondeo usa dólares en sus reglas, como las empresas. Los niveles son % del margen que queda antes de perderla.
+const PCT = [5,10,20,100,7.5];
 function cleanProp(o){
-  if (!o || typeof o !== 'object') return null; const n = (v, d, a, b) => Number.isFinite(+v) && v !== null && +v >= a && +v <= b ? +v : d, L = Array.isArray(o.niveles) ? o.niveles : [], banco = n(o.banco,50000,1,1e9);
-  return {f:true, nombre:String(o.nombre || 'Fondeo').slice(0,40), banco, lote:n(o.lote,.1,1e-6,1e6), paso:n(o.paso,1,1e-6,1e3), tope:n(o.tope,0,0,1e6), nivel:[0,1,2,3].includes(o.nivel) ? o.nivel : 0, auto:o.auto !== false, niveles:[5,10,20].map((d,i) => n(L[i],d,.01,100)), meta:n(o.meta,banco*.06,.01,1e9), dia:n(o.dia,0,0,1e9), total:n(o.total,banco*.04,.01,1e9), sigue:o.sigue !== false, cons:n(o.cons,0,0,100), desde:n(o.desde,0,0,1e15)};
+  if (!o || typeof o !== 'object') return null; const n = (v, d, a, b) => Number.isFinite(+v) && v !== null && +v >= a && +v <= b ? +v : d, L = Array.isArray(o.niveles) ? o.niveles : [], tx = (v, m) => String(v || '').slice(0, m), nombre = tx(o.nombre, 40) || 'Fondeo';
+  return {f:true, id:/^[a-z0-9]{1,16}$/.test(o.id) && o.id !== 'p' ? o.id : 'f', nombre, tipo:tx(o.tipo, 60), maxt:tx(o.maxt, 60), btc:typeof o.btc === 'boolean' ? o.btc : !/^Lucid/.test(nombre), banco:n(o.banco,50000,0,1e9), lote:n(o.lote,.1,1e-6,1e6), paso:n(o.paso,1,1e-6,1e3), tope:n(o.tope,0,0,1e6), nivel:[0,1,2,3,4].includes(o.nivel) ? o.nivel : 0, auto:o.auto !== false, niveles:PCT.map((d,i) => n(L[i],d,.01,100)),
+    meta:n(o.meta,0,0,1e9), dia:n(o.dia,0,0,1e9), esc:n(o.esc,0,0,100), total:n(o.total,2000,.01,1e9), sigue:o.sigue !== false, intra:o.intra === true, lock:n(o.lock,0,0,1e6), cons:n(o.cons,0,0,100), fond:o.fond === true, retiros:n(o.retiros,0,0,1e9), ini:n(o.ini,0,0,1e15), desde:n(o.desde,0,0,1e15)};
 }
-const cleanCta = c => c === 'f' ? 'f' : 'p';
-const cleanBook = o => { const fondeo = cleanProp(o?.fondeo); return {...cleanAcc(o), usa:cleanCta(o?.usa), fondeo} };
+const cleanKind = c => c === 'f' ? 'f' : 'p', cleanCta = c => /^[a-z0-9]{1,16}$/.test(c || '') ? c : 'p'; // en las notas: 'p' es mi dinero, lo demás es el id de una cuenta de fondeo
+function cleanBook(o){
+  const seen = new Set(), cuentas = (Array.isArray(o?.cuentas) ? o.cuentas : o?.fondeo ? [{...o.fondeo, id:'f'}] : []).slice(0, 20).map(cleanProp).filter(c => c && !seen.has(c.id) && seen.add(c.id));
+  return {...cleanAcc(o), usa:cleanKind(o?.usa), cuentas, cual:cuentas.some(c => c.id === o?.cual) ? o.cual : cuentas[0]?.id || ''};
+}
 let book = cleanBook(store.get('cuenta', null)), acc;
-const isF = () => book.usa === 'f' && !!book.fondeo;
-const pick = () => { acc = isF() ? book.fondeo : book }; pick();
+const isF = () => book.usa === 'f' && book.cuentas.length > 0, myId = () => isF() ? acc.id : 'p';
+const pick = () => { acc = isF() ? book.cuentas.find(c => c.id === book.cual) : book }; pick();
 function setBook(o){ book = cleanBook({...book, ...o, mod:Date.now()}); pick(); store.set('cuenta', book); dirty = true; later() }
-const setAcc = o => setBook(isF() ? {fondeo:{...book.fondeo, ...o}} : o);
-const PROPS = [['Lucid 25K',25000,1250,600,1000,0],['Topstep 50K',50000,3000,1000,2000,55],['Topstep 100K',100000,6000,2000,3000,55],['Topstep 150K',150000,9000,3000,4500,55]];
+const setAcc = o => { if (isF() && 'nivel' in o && o.nivel !== acc.nivel) o = {ini:Date.now(), ...o}; setBook(isF() ? {cuentas:book.cuentas.map(c => c.id === acc.id ? {...c, ...o} : c)} : o) };
+/* Reglas publicadas por cada empresa, revisadas en diciembre de 2026.
+   Por tamaño: saldo inicial, meta, pérdida máxima, pérdida diaria, consistencia, tope de Micro Bitcoin, contratos */
+const T3 = (z, meta, cons, tope, max) => Object.fromEntries([50,100,150].map((k,i) => [k+'K', [z ? 0 : k*1000, meta ? [3000,6000,9000][i] : 0, [2000,3000,4500][i], [1000,2000,3000][i], cons, tope[i], max[i]]]));
+const LMAX = ['2 minis o 20 micros','4 minis o 40 micros','6 minis o 60 micros','10 minis o 100 micros'];
+const L4 = (meta, cons) => Object.fromEntries([25,50,100,150].map((k,i) => [k+'K', [k*1000, meta ? [1250,3000,6000,9000][i] : 0, [1000,2000,3000,4500][i], [600,1200,1800,2700][i], cons, 0, LMAX[i]]]));
+const TMAX = ['5 minis o 50 micros','10 minis o 100 micros','15 minis o 150 micros'], XMAX = Array(3).fill('según tu saldo (Scaling Plan)');
+const FIRMS = {
+  Topstep:{lock:0, btc:true, planes:[
+    {n:'Trading Combine', d:'Evaluación', t:T3(0,1,55,[5,10,15],TMAX)},
+    {n:'Express Funded estándar', d:'Fondeada, empieza en $0', fond:true, t:T3(1,0,0,[3,6,9],XMAX), nota:'Para retirar pide 5 días ganadores de $150 o más.'},
+    {n:'Express Funded consistencia', d:'Fondeada, empieza en $0', fond:true, t:T3(1,0,40,[3,6,9],XMAX), nota:'Para retirar pide 3 días operados y cumplir el 40 % de consistencia.'}]},
+  Lucid:{lock:100, btc:false, planes:[
+    {n:'LucidFlex', d:'Evaluación', t:L4(1,40), nota:'Con el complemento de 50 %, cambia la consistencia en Riesgo.'},
+    {n:'LucidFlex fondeada', d:'Fondeada', fond:true, t:L4(0,0), nota:'Para retirar pide ganar en 5 días distintos.'},
+    {n:'LucidPro', d:'Evaluación', t:L4(1,0)},
+    {n:'LucidPro fondeada', d:'Fondeada', fond:true, esc:60, on:true, t:L4(0,40), nota:'El límite diario pasa a ser 60 % de tu mejor ganancia cuando superas el colchón inicial.'},
+    {n:'LucidDaily', d:'Evaluación', t:L4(1,50), nota:'La consistencia puede ser de 30, 40 o 50 %, según la compraste.'},
+    {n:'LucidDaily fondeada', d:'Fondeada', fond:true, intra:true, t:L4(0,0), nota:'Su límite sube durante el día, incluso con ganancias sin cerrar. La app solo ve lo que ya cerraste, así que deja más margen.'},
+    {n:'LucidDirect', d:'Fondeada desde el inicio', fond:true, on:true, esc:60, t:{'50K':[50000,3000,2000,1200,20,0,LMAX[1]]}}]}
+};
 const amt = n => n.monto > 0 ? n.res === 'g' ? n.monto : n.res === 'p' ? -n.monto : 0 : 0;
-const notesOf = c => live().filter(n => cleanCta(n.cta) === c && (c === 'p' || n.at >= (book.fondeo?.desde || 0)));
-const mine = () => notesOf(isF() ? 'f' : 'p');
-const total = c => (c === 'f' ? book.fondeo.banco : book.banco)+notesOf(c).reduce((s,n) => s+amt(n), 0);
-const bank = () => total(isF() ? 'f' : 'p');
-function prop(){ // saldo mínimo permitido: sube con el mejor cierre de día y se detiene en el tamaño de la cuenta
-  const {banco, total:max, sigue} = acc, low = pk => Math.min(banco, (sigue ? pk : banco)-max); let b = banco, pk = banco, day = null, dead = false;
-  for (const n of mine().filter(amt).sort((a,c) => a.at-c.at)){ const k = dayKey(n.at); if (day && k !== day) pk = Math.max(pk, b); day = k; b += amt(n); if (b <= low(pk)+1e-6) dead = true }
-  if (day && day !== dayKey(Date.now())) pk = Math.max(pk, b); return {floor:low(pk), room:dead ? 0 : Math.max(0, b-low(pk)), dead};
+const cta = id => book.cuentas.find(c => c.id === id);
+const notesOf = id => live().filter(n => cleanCta(n.cta) === id && (id === 'p' || n.at >= (cta(id)?.desde || 0)));
+const mine = () => notesOf(myId());
+const total = id => { const c = id === 'p' ? book : cta(id); return c.banco-(c.retiros || 0)+notesOf(id).reduce((s,n) => s+amt(n), 0) };
+const bank = () => total(myId());
+function prop(c = acc){ // saldo mínimo permitido: sube con el mejor cierre de día y se detiene en el saldo inicial (más $100 en Lucid)
+  const {banco, total:max, sigue, intra, lock, retiros} = c, low = pk => Math.min(banco+lock, (sigue ? pk : banco)-max); let b = banco, pk = banco, day = null, dead = false, td = 0; const days = new Map(), hoy = dayKey(Date.now());
+  for (const n of notesOf(c.id).filter(amt).sort((x,y) => x.at-y.at)){ const k = dayKey(n.at); if (day && k !== day) pk = Math.max(pk, b); day = k; b += amt(n); if (b <= low(pk)+1e-6) dead = true; if (intra) pk = Math.max(pk, b); days.set(k, (days.get(k) || 0)+amt(n)); if (k === hoy) td += amt(n) }
+  if (day && day !== hoy) pk = Math.max(pk, b); const floor = retiros ? banco+lock : low(pk), net = b-banco, best = Math.max(0, ...days.values()); b -= retiros; if (retiros && b <= floor) dead = true;
+  const dia = c.dia && c.esc && pk > banco+max+100 ? (pk-banco)*c.esc/100 : c.dia, meta = Math.max(c.meta, c.cons ? best/(c.cons/100) : 0), room = dead ? 0 : Math.max(0, b-floor);
+  return {floor, room, dead, net, dia, meta, td, best, left:Math.max(0, Math.min(room, dia ? dia+td : Infinity))};
+}
+const PLAZOS = [[30,'30 días'],[14,'2 semanas'],[7,'1 semana'],null,[21,'3 semanas']];
+function workDays(end){ let n = 0; const d = new Date(); d.setHours(12,0,0,0); for (; d.getTime() < end; d.setDate(d.getDate()+1)) if (d.getDay()%6) n++; return n }
+function goal(i, c = acc){ // cuánto falta y a qué ritmo, según el plazo elegido
+  const z = PLAZOS[i]; if (!z || !c.f || !c.meta || c.fond) return null; const p = prop(c), rest = p.meta-p.net; if (p.dead || rest <= .005) return null;
+  const w = c.auto ? PCT[i] : c.niveles[i], days = workDays((i === c.nivel && c.ini ? c.ini : Date.now())+z[0]*864e5), risk = p.room*w/100;
+  return {name:z[1], days, rest, day:days ? rest/days : 0, risk, wins:Math.ceil(rest/(risk*2)-1e-9), stops:Math.ceil(100/w-1e-9), td:p.td};
+}
+function light(c){ // semáforo: verde, amarillo o rojo según el margen que queda
+  const p = prop(c), r = p.room/c.total;
+  if (p.dead) return {k:'bad', t:'Cuenta perdida'}; if (r <= .25+1e-9) return {k:'bad', t:`Peligro: a ${usd(p.room)} de perderla`};
+  if (p.dia && p.left <= .005) return {k:'mid', t:'Límite de hoy alcanzado'}; if (r < .6) return {k:'mid', t:`Con cuidado: te quedan ${usd(p.room)}`};
+  return {k:'ok', t:p.meta && p.net >= p.meta-.005 ? 'Meta lograda' : `Vas bien: te quedan ${usd(p.room)}`};
 }
 const cap = () => isF() ? prop().room : Math.max(0, bank()); // lo que de verdad puedes perder
-const rules = () => { if (isF()) return {niveles:acc.auto ? [5,10,20] : acc.niveles}; if (!acc.auto) return acc; const [, niveles, dia, total] = TIERS.find(t => bank() < t[0]); return {niveles, dia, total} };
+const rules = () => { if (isF()) return {niveles:acc.auto ? PCT : acc.niveles}; if (!acc.auto) return acc; const [, niveles, dia, total] = TIERS.find(t => bank() < t[0]); return {niveles, dia, total} };
 const pctOf = n => n === 3 ? 100 : rules().niveles[n];
 // cuánto arriesgas define el tamaño: pérdida permitida entre la distancia al stop
 function plan(d, n = acc.nivel){
   const dist = Math.abs(d.a.p-d.s), rr = Math.abs(d.b.p-d.a.p)/dist; if (d.fin) return {risk:d.fin.k, gain:d.fin.g, q:d.fin.q, n:d.fin.n, rr};
   // el broker solo acepta múltiplos del lote mínimo: se redondea hacia abajo y los dólares salen del lote real
-  const max = n === 3 && isF() ? leftToday(stats()) : cap()*pctOf(n)/100, one = dist*acc.lote, k = Math.min(Math.floor(max/one/acc.paso+(n === 3 ? 1e-9 : .005)), acc.tope ? Math.max(1, Math.floor(acc.tope/acc.paso)) : Infinity), q = max ? Math.max(1, k)*acc.paso*acc.lote : 0;
+  const max = n === 3 && isF() ? leftToday(stats()) : cap()*pctOf(n)/100, one = dist*acc.lote; if (acc.btc === false) return {risk:max, gain:max*rr, q:max/dist, n, rr, max, over:false};
+  const k = Math.min(Math.floor(max/one/acc.paso+(n === 3 ? 1e-9 : .005)), acc.tope ? Math.max(1, Math.floor(acc.tope/acc.paso)) : Infinity), q = max ? Math.max(1, k)*acc.paso*acc.lote : 0;
   return {risk:q*dist, gain:q*dist*rr, q, n, rr, max, over:max > 0 && k < 1};
 }
 const lots = (q, size = acc.lote, f = isF()) => { const l = Math.round(q/size*1e6)/1e6; return l.toLocaleString('es-MX', {maximumFractionDigits:6})+(f ? ' contrato' : ' lote')+(l === 1 ? '' : 's') };
@@ -708,7 +750,7 @@ $('e4').onclick = async e => { // cierra la operación: congela sus números y c
   const r = e.target.closest('button')?.dataset.r, d = items.find(i => i.id === sel); if (!r || !d || closing) return; closing = true;
   try { await ready; if (!base) return say('Este navegador no permite guardar notas');
     const p = plan(d); if (!(p.risk > 0)) return say('Ya no tienes margen en esta cuenta. Revísalo en Day trading, Riesgo');
-    change(d => d.fin = {r, g:cleanUsd(p.gain), k:cleanUsd(p.risk), q:p.q, n:p.n, l:acc.lote, c:isF() ? 'f' : 'p'});
+    change(d => d.fin = {r, g:cleanUsd(p.gain), k:cleanUsd(p.risk), q:acc.btc === false ? 0 : p.q, n:p.n, l:acc.lote, c:isF() ? 'f' : 'p'});
     if (await snap({res:r, monto:cleanUsd(r === 'g' ? p.gain : p.risk), riesgo:cleanUsd(p.risk)}) !== true) step(past, future);
     else if (acc.nivel === 3) setAcc({nivel:0}); // el all in vale para una sola operación
   } finally { closing = false }
@@ -730,32 +772,60 @@ function stats(){
 }
 const pct = v => (Math.round(v*10)/10).toLocaleString('es-MX')+'%';
 const esc = t => String(t).replace(/[&<>"]/g, c => '&#'+c.charCodeAt(0)+';');
-let setup = false;
-function drawCt(){ for (const b of $('ct').children){ const c = b.dataset.c, on = c === book.usa, v = c === 'f' && !book.fondeo ? null : total(c); b.setAttribute('aria-pressed', on); b.lastChild.textContent = v === null ? 'Agregar' : (v < 0 ? '−' : '')+usd(v) } }
-$('ct').onclick = e => { const c = e.target.closest('button')?.dataset.c; if (!c || c === book.usa && !setup) return; setup = false; flip = ''; month = null; setBook({usa:c}); $('diary').scrollTop = 0; draw() };
+let setup = false, wiz = {};
+function drawCt(){ for (const b of $('ct').children){ const c = b.dataset.c, n = book.cuentas.length; b.setAttribute('aria-pressed', c === book.usa); const v = c === 'p' && total('p'); b.lastChild.textContent = c === 'f' ? n ? n+(n === 1 ? ' cuenta' : ' cuentas') : 'Agregar' : (v < 0 ? '−' : '')+usd(v) } drawVl() }
+$('ct').onclick = e => { const c = e.target.closest('button')?.dataset.c; if (!c || c === book.usa && !setup) return; setup = false; wiz = {}; flip = ''; month = null; setBook({usa:c}); $('diary').scrollTop = 0; draw() };
+function drawVl(){
+  const show = part !== 'd' && isF() && !setup; $('vl').hidden = !show; if (!show) return;
+  $('vl').innerHTML = book.cuentas.map(c => { const q = prop(c), v = total(c.id); return `<button data-id="${c.id}" aria-pressed="${c.id === acc.id}"><span>${esc(c.nombre)}</span><b>${v < 0 ? '−' : ''}${usd(v)}</b><em>${q.dead ? 'Cuenta perdida' : 'Te quedan '+usd(q.room)}</em></button>` }).join('')+'<button data-new><b>Agregar cuenta</b></button>';
+}
+$('vl').onclick = e => { const b = e.target.closest('button'); if (!b) return; flip = ''; month = null; if ('new' in b.dataset){ setup = true; wiz = {}; $('diary').scrollTop = 0 } else setBook({cual:b.dataset.id}); draw() };
+function wizPlan(){ const f = FIRMS[wiz.emp], p = f?.planes[wiz.plan], t = p?.t[wiz.size]; return t && {f, p, t} }
 function drawSetup(){
-  $('ve').hidden = $('vr').hidden = true; $('vf').hidden = false;
-  $('vf').innerHTML = `<h3>Elige tu cuenta de fondeo</h3><p>Pone las reglas por ti. Después puedes cambiar cualquiera en Riesgo.</p><div class="pz">${PROPS.map((p,i) => `<button data-i="${i}">${p[0]}<span>Meta ${short(p[2])}, pérdida máxima ${short(p[4])}</span></button>`).join('')}<button data-i="-1">Otra empresa<span>Escribes tus reglas</span></button></div>${book.fondeo ? '<p>Las operaciones de la cuenta anterior se quedan en tu diario, pero ya no cuentan en la nueva.</p><button data-x>Cancelar</button>' : ''}`;
+  $('ve').hidden = $('vr').hidden = $('vl').hidden = true; $('vf').hidden = false; const f = FIRMS[wiz.emp], p = f?.planes[wiz.plan], W = wizPlan();
+  const chips = (k, a) => `<div class="wz" role="group">${a.map(([v,t,d]) => `<button data-k="${k}" data-v="${v}" aria-pressed="${String(wiz[k]) === String(v)}">${t}${d ? `<span>${d}</span>` : ''}</button>`).join('')}</div>`;
+  let h = '<h3>Agregar cuenta de fondeo</h3><p>Elige y las reglas se ponen solas.</p><h4>Compañía</h4>'+chips('emp', [['Topstep','Topstep'],['Lucid','Lucid'],['Otra','Otra']]);
+  if (f) h += '<h4>Modalidad</h4>'+chips('plan', f.planes.map((q,i) => [i, q.n, q.d]));
+  if (p) h += '<h4>Tamaño</h4>'+chips('size', Object.keys(p.t).map(k => [k, k]));
+  if (W){ const [b, meta, max, dia, cons, tope, maxt] = W.t, row = (a, c) => `<div><dt>${a}</dt><dd>${c}</dd></div>`;
+    h += `<h4>Reglas</h4><dl class="kp">${row('Saldo inicial', usd(b))}${row('Meta', meta ? usd(meta) : 'No tiene')}${row('Pérdida máxima', usd(max))}${row('Consistencia', cons ? cons+' %' : 'No tiene')}${row('Límite que sube', p.intra ? 'Durante el día' : 'Al cierre del día')}${row('Contratos', f.btc ? tope+' de Bitcoin (MBT)' : maxt)}</dl>
+<button data-dll class="opt sx" aria-pressed="${wiz.dll}"><div>Límite de pérdida diaria de ${usd(dia)}<span>${p.on ? 'Viene incluido en esta cuenta' : 'Es opcional. Actívalo si la compraste con él'}</span></div></button>${p.nota ? `<p>${p.nota}</p>` : ''}${f.btc ? '' : '<p class="st mid">Lucid no ofrece Bitcoin. Aquí puedes llevar tus resultados y tu margen de otros futuros, pero no calcular contratos con este gráfico.</p>'}` }
+  if (wiz.emp === 'Otra') h += '<p>Se crea con valores de ejemplo. Escribe tus reglas en Riesgo.</p>';
+  if (W || wiz.emp === 'Otra') h += '<button data-ok>Agregar cuenta</button> '; if (book.cuentas.length) h += '<button data-x>Cancelar</button>';
+  $('vf').innerHTML = h;
 }
 const partShow = () => { setup = false; $('vf').hidden = true; $('ve').hidden = part !== 'e'; $('vr').hidden = part !== 'r' };
-$('vf').onclick = e => { const b = e.target.closest('button'); if (!b) return; if ('x' in b.dataset){ partShow(); return draw() }
-  const p = PROPS[b.dataset.i] || ['Fondeo',50000,3000,0,2000,0]; flip = '';
-  setBook({usa:'f', fondeo:{nombre:p[0], banco:p[1], meta:p[2], dia:p[3], total:p[4], cons:p[5], desde:live().some(n => n.cta === 'f') ? Date.now() : 0}}); setup = false; setView('r'); say('Listo. Revisa que las reglas sean las de tu cuenta') };
-$('r-new').onclick = () => { setup = true; $('diary').scrollTop = 0; draw() };
+$('vf').onclick = e => { const b = e.target.closest('button'), d = b?.dataset; if (!b) return;
+  if (d.k){ if (d.k === 'emp') wiz = {emp:d.v}; else if (d.k === 'plan') wiz = {emp:wiz.emp, plan:+d.v, size:FIRMS[wiz.emp].planes[d.v].t[wiz.size] ? wiz.size : undefined, dll:!!FIRMS[wiz.emp].planes[d.v].on}; else wiz.size = d.v; const y = $('diary').scrollTop; drawSetup(); $('diary').scrollTop = y; if (d.k !== 'emp' || d.v !== 'Otra') [...$('vf').querySelectorAll('h4')].pop()?.scrollIntoView({block:'nearest', behavior:'smooth'}); return }
+  if ('dll' in d){ wiz.dll = !wiz.dll; b.setAttribute('aria-pressed', wiz.dll); return }
+  if ('x' in d){ partShow(); return draw() }
+  const W = wizPlan(), base = W ? wiz.emp+' '+wiz.size : 'Fondeo'; let nombre = base, i = 2; while (book.cuentas.some(c => c.nombre === nombre)) nombre = base+' '+i++;
+  if (book.cuentas.length >= 20) return say('Ya tienes 20 cuentas. Quita una para agregar otra');
+  const id = 'c'+Date.now().toString(36), c = W ? {tipo:W.p.n+', '+W.p.d.split(',')[0].toLowerCase(), banco:W.t[0], meta:W.t[1], total:W.t[2], dia:wiz.dll ? W.t[3] : 0, cons:W.t[4], tope:W.t[5], maxt:W.t[6], btc:W.f.btc, lock:W.f.lock, fond:!!W.p.fond, intra:!!W.p.intra, esc:W.p.esc || 0} : {tipo:'Mis reglas', banco:50000, meta:3000, total:2000, btc:true};
+  flip = ''; wiz = {}; setup = false; setBook({usa:'f', cual:id, cuentas:[...book.cuentas, {...c, id, nombre, ini:Date.now()}]}); setView('r'); say('Cuenta agregada') };
+$('r-new').onclick = e => { const b = e.currentTarget; if (!b.dataset.si){ b.dataset.si = 1; b.textContent = 'Sí, quitar '+acc.nombre; return say('Tus notas se quedan en el diario') } const id = acc.id; setBook({cuentas:book.cuentas.filter(c => c.id !== id)}); $('diary').scrollTop = 0; draw() };
 $('r-sigue').onclick = () => { setAcc({sigue:!acc.sigue}); draw() };
 function drawStats(){
   partShow();
-  const S = stats(), now = S.pts[S.pts.length-1].v, net = now-acc.banco, no = S.t.length-S.m.length;
+  const S = stats(), end = S.pts[S.pts.length-1].v, net = end-acc.banco, now = end-(acc.retiros || 0), no = S.t.length-S.m.length;
   const kp = [['Win rate', S.t.length ? pct(S.wr) : '–'], ['Operaciones', S.t.length], ['Factor de ganancia', S.pf === null ? '–' : S.pf.toFixed(2)], ['Ganancia / pérdida media', S.aw && S.al ? (S.aw/S.al).toFixed(2) : '–'],
     ['Ganancia media', S.aw ? signed(S.aw) : '–', 1], ['Pérdida media', S.al ? signed(-S.al) : '–', -1], ['Mejor día', S.best ? signed(S.best) : '–', 1], ['Peor día', S.worst ? signed(S.worst) : '–', -1],
     ['Racha actual', S.run ? S.run+(S.last === 'g' ? (S.run === 1 ? ' ganada' : ' ganadas') : (S.run === 1 ? ' perdida' : ' perdidas')) : '–'], ['Mayor caída', S.dd ? signed(-S.dd) : '–', -1]];
-  const bar = (name, val, max, text, kind) => `<div class="lm ${val >= max ? kind : ''}"><p><span>${name}</span><span>${text}</span></p><i><b style="width:${Math.max(0, Math.min(100, val/max*100))}%"></b></i></div>`;
-  const F = isF(), pr = F && prop(), R = rules(), metaBase = F ? acc.meta : acc.banco*acc.meta/100, meta = F && acc.cons ? Math.max(metaBase, S.best/(acc.cons/100)) : metaBase, dia = F ? acc.dia : Math.max(.01, (now-S.today)*R.dia/100), tot = F ? acc.total : acc.banco*R.total/100, L = Math.max(0, -S.today), D = Math.max(0, -net);
-  $('ve').innerHTML = `<p class="sub">${F ? 'Saldo, '+esc(acc.nombre) : 'Banco actual'}</p><p class="bk">${now < 0 ? '−' : ''}${usd(now)}</p><p class="${cls(net)}">${net ? signed(net)+' ('+(net < 0 ? '−' : '+')+pct(Math.abs(net)/acc.banco*100)+')' : 'Sin cambios todavía'}</p>${F ? `<p class="st">${pr.dead ? '<b class="neg">Rebasaste la pérdida máxima.</b> Con estas reglas, la cuenta estaría perdida.' : net >= meta ? '<b class="pos">Meta lograda.</b> Confirma con tu empresa los días mínimos y las demás reglas. ' : ''}${pr.dead ? '' : `Te quedan <b>${usd(pr.room)}</b> antes de perder la cuenta. No puede bajar a ${usd(pr.floor)}.`}</p>` : ''}
+  const lv = u => u >= .75-1e-9 ? 'bad' : u >= .4-1e-9 ? 'mid' : 'ok';
+  const rule = (name, val, max, text, st, msg) => `<div class="lm ${st}"><p><span>${name}</span><span>${text}</span></p><i><b style="width:${Math.max(0, Math.min(100, max ? val/max*100 : 0))}%"></b></i>${msg ? `<em>${msg}</em>` : ''}</div>`;
+  const F = isF(), pr = F && prop(), R = rules(), metaBase = F ? acc.meta : acc.banco*acc.meta/100, meta = F ? pr.meta : metaBase, dia = F ? pr.dia : Math.max(.01, (now-S.today)*R.dia/100), tot = F ? acc.total : acc.banco*R.total/100, L = Math.max(0, -S.today), D = Math.max(0, -net);
+  const uT = F ? (pr.dead ? 1 : 1-pr.room/tot) : D/tot, uD = dia ? L/dia : 0, sT = lv(uT), sD = lv(uD), roomT = F ? pr.room : Math.max(0, tot-D), what = F ? 'quemar la cuenta' : 'tu límite';
+  const cMax = F && acc.cons ? acc.cons/100*Math.max(metaBase, net) : 0, uC = cMax ? S.best/cMax : S.best && acc.cons ? 1 : 0, plan2 = F && goal(acc.nivel);
+  const rulesH = `<h3>Reglas de tu cuenta</h3>${rule('Pérdida máxima', uT, 1, usd(uT*tot)+' de '+usd(tot), sT, uT >= 1-1e-9 ? (F ? '<b>Ya la rebasaste.</b> Con esta regla la cuenta está quemada.' : '<b>Llegaste a tu límite.</b> Para y revisa tu plan.') : (sT === 'bad' ? '<b>Peligro.</b> Estás a ' : sT === 'mid' ? '<b>Con cuidado.</b> Estás a ' : '<b>Vas bien.</b> Estás a ')+usd(roomT)+' de '+what+(F ? '. No bajes a '+(pr.floor < 0 ? '−' : '')+usd(pr.floor) : '')+'.')}
+${dia ? rule('Pérdida de hoy', L, dia, usd(L)+' de '+usd(dia), sD, uD >= 1-1e-9 ? '<b>Límite alcanzado.</b> Por hoy ya no operes.' : (sD === 'bad' ? '<b>Peligro.</b> ' : sD === 'mid' ? '<b>Con cuidado.</b> ' : '<b>Vas bien.</b> ')+'Hoy te quedan '+usd(F ? pr.left : dia-L)+'.') : ''}
+${F && acc.cons ? rule('Consistencia', uC, 1, 'Mejor día '+usd(S.best)+(cMax ? ' de '+usd(cMax) : ''), uC > 1+1e-9 ? 'bad' : uC >= .75 ? 'mid' : 'ok', uC > 1+1e-9 ? `<b>Te pasaste del ${acc.cons} %.</b> Ahora necesitas ganar ${usd(meta)} en total.` : uC >= .75 ? '<b>Con cuidado.</b> No ganes mucho más en un solo día.' : `<b>Vas bien.</b> Ningún día debe pasar del ${acc.cons} %.`) : ''}
+${meta && (metaBase || !F) ? rule('Meta de ganancia', net, meta, usd(Math.max(0,net))+' de '+usd(meta), net >= meta-.005 ? 'ok' : '', net >= meta-.005 ? '<b>Meta lograda.</b>'+(F ? ' Confirma con tu empresa los días mínimos y las demás reglas.' : '') : 'Te faltan '+usd(meta-net)+'.') : ''}
+${plan2 ? `<p class="st"><b>Plan de ${plan2.name}.</b> ${plan2.days ? `Quedan ${plan2.days} ${plan2.days === 1 ? 'día hábil' : 'días hábiles'}: busca ${usd(plan2.day)} por día. Hoy llevas ${signed(plan2.td)}.` : 'Se acabó el plazo. Elige otro en Riesgo, sin subir el riesgo por prisa.'}</p>` : ''}`;
+  $('ve').innerHTML = `<p class="sub">${F ? 'Saldo, '+esc(acc.nombre)+(acc.tipo ? '. '+esc(acc.tipo) : '') : 'Banco actual'}</p><p class="bk">${now < 0 ? '−' : ''}${usd(now)}</p><p class="${cls(net)}">${net ? signed(net)+(acc.banco ? ' ('+(net < 0 ? '−' : '+')+pct(Math.abs(net)/acc.banco*100)+')' : '') : 'Sin cambios todavía'}</p>${F ? rulesH : ''}
 ${S.m.length ? '<div id="eq"></div>' : `<p class="nada">Aquí verás crecer tu ${F ? 'cuenta de fondeo' : 'banco'}. Marca tus notas como ganadas o perdidas y escribe el monto, o cierra una operación desde el gráfico.</p>`}
 ${no ? `<p class="sub">${no === 1 ? 'Hay 1 nota marcada sin monto. Cuenta' : 'Hay '+no+' notas marcadas sin monto. Cuentan'} para el win rate, pero no para el saldo.</p>` : ''}
 <dl class="kp">${kp.map(([a,b,c]) => `<div><dt>${a}</dt><dd class="${b === '–' ? '' : cls(c || 0)}">${b}</dd></div>`).join('')}</dl>
-<h3>Reglas de tu cuenta</h3>${bar('Meta de ganancia', net, meta, usd(Math.max(0,net))+' de '+usd(meta)+(net >= meta ? ', lograda' : ''), 'ok')}${meta > metaBase+.005 ? `<p class="sub" style="margin:-8px 0 16px">Tu mejor día pasó el ${acc.cons} % de consistencia, por eso la meta subió.</p>` : ''}${dia ? bar('Pérdida de hoy', L, dia, usd(L)+' de '+usd(dia)+(L >= dia ? ', límite alcanzado' : ''), 'bad') : ''}${F ? bar('Margen usado', tot-pr.room, tot, usd(Math.max(0, tot-pr.room))+' de '+usd(tot)+(pr.dead ? ', límite alcanzado' : ''), 'bad') : bar('Pérdida total', D, tot, usd(D)+' de '+usd(tot)+(D >= tot ? ', límite alcanzado' : ''), 'bad')}
+${F ? '' : rulesH}
 <div id="cal"></div>
 ${S.tfsm.size ? `<h3>Por temporalidad</h3><div>${TFS.filter(f => S.tfsm.has(f[0])).map(f => { const v = S.tfsm.get(f[0]); return `<div class="tr"><span>${f[1]}</span><span>${v.c} op.</span><span>${pct(v.w/v.c*100)}</span><span class="${cls(v.s)}">${v.s ? signed(v.s) : '$0.00'}</span></div>` }).join('')}</div>` : ''}`;
   drawCal(S.days); if (S.m.length) drawEq(S.pts);
@@ -802,7 +872,7 @@ function advice(S, cost, left){
 }
 const openTrade = () => items.find(i => i.id === sel && i.type === 'trade' && !i.fin) || [...items].reverse().find(i => i.type === 'trade' && !i.fin);
 const costOf = op => n => op ? plan(op, n).risk : n === 3 && isF() ? leftToday(stats()) : cap()*pctOf(n)/100;
-const leftToday = S => isF() ? Math.max(0, Math.min(cap(), acc.dia ? acc.dia+S.today : Infinity)) : (bank()-S.today)*rules().dia/100+S.today;
+const leftToday = S => isF() ? prop().left : (bank()-S.today)*rules().dia/100+S.today;
 let flip = ''; // '' sin lanzar, 'a' cayó all in, 'c' cayó conservador
 function drawFlip(){
   const B = cap(), on = acc.nivel === 3, op = openTrade(), risk = costOf(op)(3);
@@ -826,21 +896,24 @@ function drawRisk(){
   if ($('vr').contains(document.activeElement) && document.activeElement.matches('input')) return;
   partShow(); const F = isF(), B = cap(), S = stats(), op = openTrade(), left = leftToday(S), R = rules(), A = advice(S, costOf(op), left);
   $('adv-t').textContent = A.t; $('adv-b').hidden = A.n === undefined || A.n === acc.nivel; $('adv-b').textContent = 'Usar '+LEVELS[A.n || 0]; $('adv-b').dataset.n = A.n || 0;
-  $('r-auto').setAttribute('aria-pressed', acc.auto); $('r-autot').textContent = acc.auto ? `${F ? 'Para un margen de' : 'Para'} ${usd(B)}: ${R.niveles.join(' %, ')} %` : 'Apagado: usas tus propios porcentajes'; drawFlip();
+  const ids = F && goal(0) || acc.nivel === 4 ? [0,4,1,2] : [0,1,2];
+  $('r-auto').setAttribute('aria-pressed', acc.auto); $('r-autot').textContent = acc.auto ? `${F ? 'Para un margen de' : 'Para'} ${usd(B)}: ${ids.map(i => R.niveles[i]).join(' %, ')} %` : 'Apagado: usas tus propios porcentajes'; drawFlip();
   $('r-banco').value = money(acc.banco); for (const k of ['meta','dia','total','lote','paso']) $('r-'+k).value = F && 'meta dia total'.includes(k) ? money(acc[k]) : R[k] ?? acc[k];
-  for (const e of $('vr').querySelectorAll('.pf')) e.hidden = !F; for (const e of $('vr').querySelectorAll('.u')) e.textContent = F ? '$' : '%';
-  if (F){ $('r-cons').value = acc.cons; $('r-tope').value = acc.tope; $('r-sigue').setAttribute('aria-pressed', acc.sigue) }
+  const nb = F && !acc.btc, gq = F && !!goal(0); $('r-nt').textContent = gq ? '¿En cuánto tiempo quieres pasarla?' : 'Nivel de riesgo'; $('r-ntt').hidden = !gq; $('r-new').textContent = 'Quitar esta cuenta'; delete $('r-new').dataset.si;
+  for (const e of $('vr').querySelectorAll('.pf')) e.hidden = !F || e.classList.contains('fo') && !acc.fond; for (const e of $('vr').querySelectorAll('.bt')) e.hidden = nb || e.classList.contains('pf') && !F; $('r-nb').hidden = !nb; for (const e of $('vr').querySelectorAll('.u')) e.textContent = F ? '$' : '%';
+  if (F){ $('r-cons').value = acc.cons; $('r-tope').value = acc.tope; $('r-ret').value = money(acc.retiros); $('r-nombre').value = acc.nombre; $('r-max').textContent = acc.maxt ? 'Tu cuenta permite '+acc.maxt+(acc.btc ? '. Bitcoin tiene su propio tope' : '') : 'Pon 0 si no quieres límite'; $('r-sigue').setAttribute('aria-pressed', acc.sigue) }
   const tx = (id, p, f) => $(id).textContent = F ? f : p; tx('r-bt','Banco inicial','Tamaño de la cuenta'); tx('r-at','Ajustar a mi banco','Niveles sugeridos'); tx('r-metat','Sobre tu banco inicial','Lo que debes ganar para pasar'); tx('r-diat','Sobre lo que tenías al empezar el día','Pon 0 si tu cuenta no la tiene'); tx('r-totalt','Lo más que puede bajar tu cuenta','Si la rebasas, pierdes la cuenta');
   tx('r-lt','BTC por lote','BTC por contrato'); tx('r-ltt','En tu MetaTrader, 1 lote es 1 BTC','El Micro Bitcoin (MBT) es de 0.1'); tx('r-pt','Lote mínimo','Contrato mínimo'); tx('r-ptt','El lotaje sube de este tanto en este tanto','Los futuros van de 1 en 1');
   const now = bank(); $('r-now').textContent = 'Hoy tienes '+(now < 0 ? '−' : '')+usd(now)+(F ? '. Te quedan '+usd(B)+' antes de perder la cuenta' : ' con los resultados de tu diario');
-  $('lvls').innerHTML = LEVELS.slice(0,3).map((l,i) => { const r = Math.max(0,B)*R.niveles[i]/100, p = op && plan(op, i);
-    return `<div class="lvl"><button data-i="${i}" aria-pressed="${i === acc.nivel}"><b>${l}</b><span>${p ? `Pierdes ${usd(p.risk)} o ganas ${usd(p.gain)}, con ${lots(p.q)}${p.over ? '. <b class="neg" style="font-size:14px">Es el '+(F ? 'contrato' : 'lote')+' mínimo y pasa de los '+usd(p.max)+' de este nivel</b>' : ''}` : `Arriesgas ${usd(r)}. Con ${lots(acc.paso*acc.lote)}, tu stop puede estar hasta a ${usd(r/acc.paso/acc.lote)} de la entrada`}. Con 5 pérdidas seguidas ${F ? 'te quedaría un margen de' : 'quedarías en'} ${usd(p?.over ? Math.max(0, B-5*p.risk) : Math.max(0,B)*(1-R.niveles[i]/100)**5)}${(p ? p.risk : r) > left+.005 ? '. <b class="neg" style="font-size:14px">Pasa tu límite de hoy</b>' : ''}</span></button><input data-i="${i}" inputmode="decimal" autocomplete="off" aria-label="Porcentaje de ${l}" value="${R.niveles[i]}"><b>%</b></div>` }).join('');
+  $('lvls').innerHTML = ids.map(i => { const l = LEVELS[i], r = Math.max(0,B)*R.niveles[i]/100, p = op && plan(op, i), gl = goal(i);
+    return `<div class="lvl"><button data-i="${i}" aria-pressed="${i === acc.nivel}"><b>${gl ? gl.name+', '+l.toLowerCase() : l}</b>${gl ? `<span>${gl.days ? `Busca ${usd(gl.day)} por día durante ${gl.days} días hábiles. Con relación 1:2 son unas ${gl.wins} ganadas limpias` : 'Se acabó el plazo. Tócalo para empezar de nuevo'}.</span>` : ''}<span>${nb ? `Arriesgas ${usd(r)} por operación` : p ? `Pierdes ${usd(p.risk)} o ganas ${usd(p.gain)}, con ${lots(p.q)}${p.over ? '. <b class="neg" style="font-size:14px">Es el '+(F ? 'contrato' : 'lote')+' mínimo y pasa de los '+usd(p.max)+' de este nivel</b>' : ''}` : `Arriesgas ${usd(r)}. Con ${lots(acc.paso*acc.lote)}, tu stop puede estar hasta a ${usd(r/acc.paso/acc.lote)} de la entrada`}. ${gl ? `${gl.stops} stops de ${usd(gl.risk)} queman la cuenta` : `Con 5 pérdidas seguidas ${F ? 'te quedaría un margen de' : 'quedarías en'} ${usd(p?.over ? Math.max(0, B-5*p.risk) : Math.max(0,B)*(1-R.niveles[i]/100)**5)}`}${F && B && (p ? p.risk : r) >= B-.005 ? '. <b class="neg" style="font-size:14px">Si toca el stop, pierdes la cuenta</b>' : (p ? p.risk : r) > left+.005 ? '. <b class="neg" style="font-size:14px">Pasa tu límite de hoy</b>' : ''}</span></button><input data-i="${i}" inputmode="decimal" autocomplete="off" aria-label="Porcentaje de ${l}" value="${R.niveles[i]}"><b>%</b></div>` }).join('');
   $('r-op').textContent = op ? `Calculado con tu ${op.b.p > op.a.p ? 'compra' : 'venta'} en ${money(op.a.p)}. Stop a ${usd(op.a.p-op.s)}, ${Math.round(Math.abs(op.a.p-op.s)*100).toLocaleString('es-MX')} puntos.${F ? '' : ` Posición de ${usd(plan(op).q*op.a.p)}, necesitas apalancamiento de ${B > 0 ? Math.max(1, plan(op).q*op.a.p/B).toFixed(1) : '–'}x.`} ${range(op, B)}` : 'Pon una operación en el gráfico para ver el lotaje de cada nivel.';
   $('r-add').textContent = op ? 'Ver en el gráfico' : 'Poner operación en el gráfico'; $('r-add').onclick = async () => { await tab(false); if (op) goTo(op.id); else setTool('trade') };
 }
-$('lvls').onclick = e => { const b = e.target.closest('button'); if (b){ flip = ''; setAcc({nivel:+b.dataset.i}); drawRisk(); say(LEVELS[acc.nivel]+' aplicado a tus operaciones abiertas') } };
+$('lvls').onclick = e => { const b = e.target.closest('button'); if (b){ flip = ''; { const i = +b.dataset.i, gl = goal(i); setAcc({nivel:i, ...(gl && !gl.days ? {ini:Date.now()} : {})}) } drawRisk(); say(LEVELS[acc.nivel]+' aplicado a tus operaciones abiertas') } };
 $('vr').onchange = e => { const t = e.target, v = num(t.value); const R = rules(), own = {auto:false, niveles:R.niveles, ...(isF() ? {} : {dia:R.dia, total:R.total})}, k = t.id.slice(2);
-  setAcc(t.dataset.i ? {...own, niveles:R.niveles.map((o,i) => i === +t.dataset.i ? v : o)} : {...(!isF() && (k === 'dia' || k === 'total') ? own : {}), [k]:v}); t.blur(); draw() };
+  if (k === 'nombre'){ setAcc({nombre:t.value.trim() || acc.nombre}); return void draw() }
+  setAcc(t.dataset.i ? {...own, niveles:R.niveles.map((o,i) => i === +t.dataset.i ? v : o)} : {...(!isF() && (k === 'dia' || k === 'total') ? own : {}), [k === 'ret' ? 'retiros' : k]:v}); t.blur(); draw() };
 $('vr').onkeydown = e => { if (e.key === 'Enter' && e.target.matches('input')) e.target.blur() };
 addEventListener('resize', () => { if (part === 'e' && !$('diary').hidden) draw() });
 /* ---------- Day trading: notas y capturas, guardadas en IndexedDB ---------- */
@@ -859,7 +932,7 @@ const hour = t => { const d = new Date(t); return two(d.getHours())+':'+two(d.ge
 const longDay = t => new Date(t).toLocaleDateString('es-MX', {weekday:'long', day:'numeric', month:'long', year:'numeric'});
 function dayName(t){ const d = new Date(), k = dayKey(t); if (k === dayKey(d)) return 'Hoy'; d.setDate(d.getDate()-1); return k === dayKey(d) ? 'Ayer' : '' }
 const label = id => TFS.find(x => x[0] === id)?.[1] || '';
-const fresh = () => { const at = Date.now(); return {id:at.toString(36)+Math.random().toString(36).slice(2,8), at, mod:at, tf:tf[0], price:bars[bars.length-1]?.close || 0, text:'', img:null, pic:false, res:'', cta:isF() ? 'f' : 'p', monto:0, riesgo:0} };
+const fresh = () => { const at = Date.now(); return {id:at.toString(36)+Math.random().toString(36).slice(2,8), at, mod:at, tf:tf[0], price:bars[bars.length-1]?.close || 0, text:'', img:null, pic:false, res:'', cta:myId(), monto:0, riesgo:0} };
 // resultado de la operación: 'g' ganada, 'p' perdida, '' sin marcar
 const cleanRes = v => v === 'g' || v === 'p' ? v : '';
 const cleanUsd = v => Number.isFinite(+v) && +v > 0 ? Math.min(Math.round(+v*100)/100, 1e9) : 0;
@@ -881,7 +954,7 @@ async function snap(more){
   $('nx').value = ''; $('nr').replaceChildren(marker(n)); URL.revokeObjectURL($('ni').src); $('ni').src = URL.createObjectURL(n.img); $('nd').showModal(); return true;
 }
 $('shot').onclick = async () => { if (!$('diary').hidden) await tab(false); snap() };
-$('ns').onclick = async () => { cur.text = $('nx').value.trim(); cur.mod = Date.now(); if (await keep(cur)){ $('nd').close(); const S = stats(), A = cleanCta(cur?.cta) === (isF() ? 'f' : 'p') && (cur?.res || S.run) ? advice(S, costOf(openTrade()), leftToday(S)) : {}; say(A.n > acc.nivel ? `Nota guardada. Llevas ${S.run} ganadas: mira la recomendación en Riesgo` : A.n === undefined && A.t ? 'Nota guardada. Llegaste a tu pérdida máxima de hoy' : 'Nota guardada en Day trading') } };
+$('ns').onclick = async () => { cur.text = $('nx').value.trim(); cur.mod = Date.now(); if (await keep(cur)){ $('nd').close(); const S = stats(), A = cleanCta(cur?.cta) === myId() && (cur?.res || S.run) ? advice(S, costOf(openTrade()), leftToday(S)) : {}; const pc = cta(cleanCta(cur?.cta)), al = pc && cur.res ? light(pc) : null; say(al && al.k !== 'ok' ? `${pc.nombre}. ${al.t}` : rank(A.n) > rank(acc.nivel) ? `Nota guardada. Llevas ${S.run} ganadas: mira la recomendación en Riesgo` : A.n === undefined && A.t ? 'Nota guardada. Llegaste a tu pérdida máxima de hoy' : 'Nota guardada en Day trading') } };
 $('nl').onclick = () => $('nd').close();
 // Si la ventana se cierra de otra forma, lo escrito tampoco se pierde.
 $('nd').addEventListener('close', () => { const t = $('nx').value.trim(); if (cur && t !== cur.text){ cur.text = t; cur.mod = Date.now(); keep(cur) } cur = null });
@@ -895,8 +968,9 @@ function marker(n, after){
   const paintAmt = () => cap.textContent = n.res === 'g' ? 'Ganaste $' : n.res === 'p' ? 'Perdiste $' : 'Monto $. Elige ganada o perdida para contarlo';
   inp.onchange = async () => { n.monto = cleanUsd(num(inp.value)); n.mod = Date.now(); inp.value = n.monto ? money(n.monto) : ''; await keep(n); after?.() };
   inp.onkeydown = e => { if (e.key === 'Enter') inp.blur() };
-  box.append(...bs); show(); paintAmt(); box.addEventListener('click', paintAmt); const cs = [['p','Mi dinero'],['f','Fondeo']].map(([c,t]) => el('button', {textContent:t, onclick:async () => { n.cta = c; n.mod = Date.now(); mark(); await keep(n); after?.() }})), mark = () => cs.forEach((b,i) => b.setAttribute('aria-pressed', cleanCta(n.cta) === 'pf'[i])); mark();
-  return el('div', {className:'mk'}, box, el('label', {className:'amt'}, cap, inp), ...(book.fondeo ? [el('div', {className:'cta', role:'group', ariaLabel:'Cuenta'}, ...cs)] : []));
+  box.append(...bs); show(); paintAmt(); box.addEventListener('click', paintAmt);  const id = cleanCta(n.cta), op = [['p','Mi dinero'], ...book.cuentas.map(c => [c.id, c.nombre])]; if (!op.some(o => o[0] === id)) op.push([id, 'Cuenta eliminada']);
+  const sl = el('select', {onchange:async () => { n.cta = sl.value; n.mod = Date.now(); await keep(n); after?.() }}, ...op.map(([v,t]) => el('option', {value:v, textContent:t}))); sl.value = id;
+  return el('div', {className:'mk'}, box, el('label', {className:'amt'}, cap, inp), ...(op.length > 1 ? [el('label', {className:'amt cta'}, el('span', {textContent:'Cuenta'}), sl)] : []));
 }
 let listed = [];
 function dayInfo(k){
@@ -918,7 +992,7 @@ function card(n){
 }
 const plain = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 function draw(){
-  drawCt(); if (part !== 'd') return void (stale = false, dayDrawn = dayKey(Date.now()), setup || book.usa === 'f' && !book.fondeo ? drawSetup() : part === 'e' ? drawStats() : drawRisk());
+  drawCt(); if (part !== 'd') return void (stale = false, dayDrawn = dayKey(Date.now()), setup || book.usa === 'f' && !isF() ? drawSetup() : part === 'e' ? drawStats() : drawRisk());
   const old = urls; urls = []; stale = false; dayDrawn = dayKey(Date.now());
   const q = plain($('q').value.trim()), all = live().filter(n => !q || plain(n.text+' '+(n.res === 'g' ? 'ganada ' : n.res === 'p' ? 'perdida ' : '')+label(n.tf)+' '+longDay(n.at)+' '+dayName(n.at)).includes(q)).sort((a,b) => b.at-a.at), out = [];
   listed = all; let k = ''; for (const n of all.slice(0, shown)){
