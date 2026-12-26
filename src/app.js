@@ -751,7 +751,7 @@ $('e4').onclick = async e => { // cierra la operación: congela sus números y c
   try { await ready; if (!base) return say('Este navegador no permite guardar notas');
     const p = plan(d); if (!(p.risk > 0)) return say('Ya no tienes margen en esta cuenta. Revísalo en Day trading, Riesgo');
     change(d => d.fin = {r, g:cleanUsd(p.gain), k:cleanUsd(p.risk), q:acc.btc === false ? 0 : p.q, n:p.n, l:acc.lote, c:isF() ? 'f' : 'p'});
-    if (await snap({res:r, monto:cleanUsd(r === 'g' ? p.gain : p.risk), riesgo:cleanUsd(p.risk)}) !== true) step(past, future);
+    if (await snap({res:r, monto:cleanUsd(r === 'g' ? p.gain : p.risk), riesgo:cleanUsd(p.risk), op:d.id}) !== true) step(past, future);
     else if (acc.nivel === 3) setAcc({nivel:0}); // el all in vale para una sola operación
   } finally { closing = false }
 };
@@ -932,33 +932,112 @@ const hour = t => { const d = new Date(t); return two(d.getHours())+':'+two(d.ge
 const longDay = t => new Date(t).toLocaleDateString('es-MX', {weekday:'long', day:'numeric', month:'long', year:'numeric'});
 function dayName(t){ const d = new Date(), k = dayKey(t); if (k === dayKey(d)) return 'Hoy'; d.setDate(d.getDate()-1); return k === dayKey(d) ? 'Ayer' : '' }
 const label = id => TFS.find(x => x[0] === id)?.[1] || '';
-const fresh = () => { const at = Date.now(); return {id:at.toString(36)+Math.random().toString(36).slice(2,8), at, mod:at, tf:tf[0], price:bars[bars.length-1]?.close || 0, text:'', img:null, pic:false, res:'', cta:myId(), monto:0, riesgo:0} };
+const fresh = () => { const at = Date.now(); return {id:at.toString(36)+Math.random().toString(36).slice(2,8), at, mod:at, tf:tf[0], price:bars[bars.length-1]?.close || 0, text:'', img:null, pic:false, pie:'', mas:[], fuera:[], cita:'', res:'', cta:myId(), monto:0, riesgo:0} };
 // resultado de la operación: 'g' ganada, 'p' perdida, '' sin marcar
 const cleanRes = v => v === 'g' || v === 'p' ? v : '';
 const cleanUsd = v => Number.isFinite(+v) && +v > 0 ? Math.min(Math.round(+v*100)/100, 1e9) : 0;
 const RES = [['g','Ganada'],['p','Perdida']];
-const live = () => notes.filter(n => !n.del);
+const live = () => notes.filter(n => !n.del && !n.borr), drafts = () => notes.filter(n => n.borr && !n.del); // borr: borrador, solo vive en este dispositivo; de: nota que edita
 
-async function snap(more){
-  await ready; if (!base) return say('Este navegador no permite guardar notas');
-  if (!bars.length) return say('Espera a que cargue el gráfico');
-  panel(false); lookPanel(false); if (tool) setTool(''); sel = null; ui(); render();
-  const n = {...fresh(), ...more}, c = chart.takeScreenshot(), k = c.width/$('chart').clientWidth, h = Math.round(34*k);
+/* Un post puede tener varias capturas. La primera vive en la nota (img, tf, pie) y las demás en mas: {k, tf, price, at, t, img}.
+   fuera guarda las que se quitaron, para que otro dispositivo no las regrese. */
+const okK = k => /^[a-z0-9]{1,12}$/.test(k), MAXPIC = 10;
+const cleanMas = a => (Array.isArray(a) ? a : []).filter(m => m && okK(m.k) && m.k !== '0' && Number.isFinite(m.at)).slice(0, MAXPIC-1).map(m => ({k:m.k, tf:String(m.tf), price:+m.price || 0, at:m.at, t:String(m.t || ''), img:m.img instanceof Blob ? m.img : null}));
+const cleanOut = a => (Array.isArray(a) ? a : []).filter(k => typeof k === 'string' && okK(k)).slice(0, 200);
+const cleanId = v => typeof v === 'string' && /^[a-z0-9]{1,40}$/i.test(v) ? v : '';
+const picPath = (n, k) => `capturas/${n.id}${k === '0' ? '' : '-'+k}.jpg`;
+const slides = n => [...(n.pic || n.img ? [{k:'0', tf:n.tf, at:n.at, img:n.img, t:n.pie || ''}] : []), ...(n.mas || [])];
+const setPie = (n, k, v) => { if (k === '0') n.pie = v; else { const m = n.mas.find(m => m.k === k); if (m) m.t = v } n.mod = Date.now() };
+function joinPics(v, o){ // une las capturas de dos versiones de la misma nota; true si v ganó alguna
+  v.fuera = [...new Set([...v.fuera, ...(o?.fuera || [])])]; let more = false;
+  for (const m of o?.mas || []){ const x = v.mas.find(i => i.k === m.k); if (x) x.img ||= m.img; else if (!v.fuera.includes(m.k) && v.mas.length < MAXPIC-1){ v.mas.push({...m}); more = true } }
+  v.mas = v.mas.filter(m => !v.fuera.includes(m.k)).sort((a,b) => a.at-b.at); return more;
+}
+let post = store.get('post', null), curK = '0'; // post abierto: las siguientes capturas se le agregan
+const postNote = () => { const n = post && Date.now()-post.t < 432e5 && drafts().find(n => n.id === post.id); return n || null };
+function setPost(id, move){ post = id ? {id, t:Date.now(), move:!!move} : null; store.set('post', post); postUi() }
+function postUi(){ const n = postNote(); $('post').hidden = !n; if (n){ const c = slides(n).length; $('post-t').textContent = (c === 1 ? '1 captura' : c+' capturas')+' en tu borrador. Cambia de temporalidad y toca Captura' } }
+$('post-x').onclick = () => { const n = postNote(); if (n) review(n) };
+ready.then(postUi);
+async function shoot(n){
+  const c = chart.takeScreenshot(), k = c.width/$('chart').clientWidth, h = Math.round(34*k);
   const o = document.createElement('canvas'); o.width = c.width; o.height = c.height+h; const x = o.getContext('2d');
   x.fillStyle = look.bg; x.fillRect(0,0,o.width,o.height); x.drawImage(c,0,h); x.drawImage(cv,0,h,c.width,c.height);
   x.fillStyle = ink(); x.font = `600 ${14*k}px Inter,system-ui,sans-serif`; x.textBaseline = 'middle';
   x.fillText('BTC/USDT   '+label(n.tf)+'   '+money(n.price)+'   '+dayKey(n.at)+' '+hour(n.at), 10*k, h/2, o.width-20*k);
-  n.img = await new Promise(r => o.toBlob(r, 'image/jpeg', .9));
-  n.pic = !!n.img; if (!n.img || !await keep(n)) return false;
-  notes.push(n); cur = n; navigator.storage?.persist?.().catch(() => {});
-  $('nx').value = ''; $('nr').replaceChildren(marker(n)); URL.revokeObjectURL($('ni').src); $('ni').src = URL.createObjectURL(n.img); $('nd').showModal(); return true;
+  return new Promise(r => o.toBlob(r, 'image/jpeg', .9));
 }
+let shooting = false;
+async function snap(more){
+  await ready; if (!base) return say('Este navegador no permite guardar notas');
+  if (shooting) return; shooting = true; try { for (let i = 0; i < 30 && !bars.length; i++) await new Promise(r => setTimeout(r, 200)); if (bars.length) await new Promise(r => setTimeout(r, 60)) } finally { shooting = false }
+  if (!bars.length) return say('Espera a que cargue el gráfico');
+  panel(false); lookPanel(false); if (tool) setTool(''); sel = null; ui(); render();
+  const f = {...fresh(), ...more}, old = more ? null : postNote(); f.img = await shoot(f); f.pic = !!f.img; if (!f.img) return false;
+  let n = f; curK = '0';
+  if (old){
+    if (slides(old).length >= MAXPIC) return say('Este post ya tiene 10 capturas. Publícalo para empezar otro');
+    n = old; const was = {...n, mas:[...(n.mas || [])]};
+    if (!slides(n).length && !(n.fuera || []).includes('0')) Object.assign(n, {img:f.img, pic:true, tf:f.tf, price:f.price});
+    else { if (post.move && slides(n).length === 1 && !n.pie && n.text){ n.pie = n.text; n.text = '' } curK = f.id.slice(-8); n.mas = [...(n.mas || []), {k:curK, tf:f.tf, price:f.price, at:f.at, t:'', img:f.img}] }
+    n.mod = Date.now(); if (!await keep(n)){ Object.assign(n, was); return false } setPost(n.id);
+  } else { n.borr = true; if (!await keep(n)) return false; notes.push(n) }
+  cur = n; navigator.storage?.persist?.().catch(() => {}); const c = slides(n).length;
+  $('nt').textContent = c > 1 ? 'Captura '+c+' de tu post' : 'Captura lista'; $('nx').placeholder = c > 1 ? '¿Qué ves en '+label(f.tf)+'?' : '¿Qué pasó? Por qué entraste, qué viste, qué aprendiste'; $('no').hidden = c >= MAXPIC;
+  $('nx').value = curText(); $('nr').replaceChildren(...(n.de ? [] : [marker(n)])); $('n1').hidden = false; $('n2').hidden = true; URL.revokeObjectURL($('ni').src); $('ni').src = URL.createObjectURL(f.img); $('nd').showModal(); return true;
+}
+const own = n => curK === '0' && !n.cita && !n.de; // en una captura suelta, la narración es el texto de la nota
+const curText = () => own(cur) ? cur.text : curK === '0' ? cur.pie || '' : cur.mas.find(m => m.k === curK)?.t || '';
+function putText(n, v){ if (own(n)){ n.text = v; n.mod = Date.now() } else setPie(n, curK, v) }
+$('no').onclick = $('np-a').onclick = () => { const n = cur, two = !$('n1').hidden; if (two) putText(n, $('nx').value.trim()); keep(n); setPost(n.id, !n.cita && !n.de); quiet = true; $('nd').close(); if (!$('diary').hidden) tab(false) };
+// Revisión antes de publicar: nada entra al diario hasta confirmar
+let quiet = false, dUrls = [];
+function review(n, edit = false){
+  cur = n; curK = ''; if (!slides(n).length) edit = true; dUrls.forEach(u => URL.revokeObjectURL(u)); dUrls = [];
+  $('n1').hidden = true; $('n2').hidden = false; $('nt').textContent = edit ? 'Editar publicación' : 'Así quedará tu post';
+  const g = gallery(n, edit, dUrls, () => review(n, true)); let t;
+  if (edit){ const x = el('textarea', {value:n.text, className:'gen', placeholder:n.cita ? '¿Qué pasó después? Escribe sobre esta publicación' : 'Nota general del post (opcional)', oninput:() => { clearTimeout(t); n.text = x.value; $('np-ok').disabled = !slides(n).length && !n.text.trim(); t = setTimeout(() => keep(n), 400) }}); x.setAttribute('aria-label','Nota general del post'); $('np').replaceChildren(g, x, ...quote(n, false)); if (n.cita && !n.text) x.focus() }
+  else $('np').replaceChildren(g, ...(n.text ? [el('p', {className:'nar', textContent:n.text})] : []), ...quote(n, false), ...(n.de ? [] : [marker(n)]));
+  $('np-ok').textContent = n.de ? 'Confirmar cambios' : 'Confirmar y publicar'; $('np-ok').disabled = !slides(n).length && !n.text.trim(); $('np-e').textContent = edit ? 'Ver cómo queda' : 'Editar'; $('np-e').onclick = () => review(n, !edit); $('np-a').hidden = slides(n).length >= MAXPIC; $('np-a').textContent = slides(n).length ? 'Agregar otra temporalidad' : 'Agregar captura'; if (n.cita && !n.de && edit) $('nt').textContent = 'Citar publicación';
+  delete $('np-x').dataset.si; $('np-x').textContent = n.de ? 'Cancelar cambios' : 'Descartar'; if (!$('nd').open) $('nd').showModal(); $('nd').scrollTop = 0;
+}
+async function drop(n){ try { await write(s => s.delete(n.id)) } catch {} notes = notes.filter(i => i !== n); if (post?.id === n.id) setPost(null) }
+async function discard(n){ // si venía de cerrar una operación, la vuelve a abrir
+  await drop(n); if (n.op && items.some(i => i.id === n.op && i.fin)){ const was = sel; sel = n.op; change(d => { delete d.fin }); sel = was; ui() } if (!$('diary').hidden) draw();
+}
+$('np-x').onclick = async e => { const b = e.currentTarget, n = cur; if (!b.dataset.si){ b.dataset.si = 1; b.textContent = 'Sí, '+(n.de ? 'cancelar' : 'descartar'); return } quiet = true; $('nd').close(); await discard(n); say(n.de ? 'Tu publicación quedó como estaba' : 'Borrador descartado') };
+$('np-ok').onclick = async () => {
+  const n = cur, o = n.de && live().find(i => i.id === n.de); let done = n; if (post?.id === n.id) setPost(null);
+  if (o){ const was = {...o}; joinPics(n, {mas:o.mas || [], fuera:o.fuera || []}); Object.assign(o, {text:n.text, pie:n.pie || '', mas:n.mas, fuera:n.fuera, tf:n.tf, price:n.price, img:n.fuera.includes('0') ? null : n.img || o.img, pic:!n.fuera.includes('0') && !!(n.pic || o.pic), mod:Date.now()}); if (!await keep(o)) return void Object.assign(o, was); done = o; await drop(n) }
+  else { const was = {...n}; delete n.borr; delete n.de; delete n.op; n.mod = Date.now(); if (!await keep(n)) return void Object.assign(n, was) }
+  quiet = true; $('nd').close(); if (!$('diary').hidden) draw(); published(done, !!o);
+};
+// Citar: una publicación nueva que lleva dentro a otra
+const when = t => { const d = dayName(t); return (d || new Date(t).toLocaleDateString('es-MX', {day:'numeric', month:'short', year:'numeric'}))+', '+hour(t) };
+function quote(n, link = true){
+  if (!n.cita) return []; const o = live().find(i => i.id === n.cita); if (!o) return [el('div', {className:'qo nada', textContent:'La publicación citada ya no existe.'})];
+  const s = slides(o), f = s.find(i => i.img), t = o.text || s.map(i => i.t).filter(Boolean).join(' / '), b = el(link ? 'button' : 'div', {className:'qo'});
+  if (f){ const u = URL.createObjectURL(f.img); (link ? urls : dUrls).push(u); b.append(el('img', {src:u, alt:''})) }
+  b.append(el('div', {}, el('b', {textContent:when(o.at)}), el('span', {textContent:[s.map(i => label(i.tf)).join(', '), o.res === 'g' ? 'Ganada' : o.res === 'p' ? 'Perdida' : ''].filter(Boolean).join('. ')}), el('p', {textContent:t || 'Sin texto'})));
+  if (link){ b.setAttribute('aria-label', 'Ver la publicación citada de '+when(o.at)); b.onclick = () => jump(o.id) } return [b];
+}
+function jump(id){ // lleva a otra publicación del hilo
+  $('q').value = ''; const i = live().sort((a,b) => b.at-a.at).findIndex(n => n.id === id); if (i < 0) return; shown = Math.max(shown, i+10); if (part !== 'd') setView('d'); else draw();
+  const a = document.querySelector(`article[data-id="${id}"]`); a?.scrollIntoView({block:'start'}); a?.classList.add('hi'); setTimeout(() => a?.classList.remove('hi'), 1600);
+}
+async function quoteNote(n){ const d = {...fresh(), borr:true, cita:n.id, cta:cleanCta(n.cta)}; if (!await keep(d)) return; notes.push(d); review(d, true) }
+async function editNote(n){ // trabaja sobre una copia; la original no cambia hasta confirmar
+  let d = drafts().find(i => i.de === n.id);
+  if (!d){ d = {...n, id:fresh().id, borr:true, de:n.id, mas:(n.mas || []).map(m => ({...m})), fuera:[...(n.fuera || [])]}; if (!await keep(d)) return; notes.push(d) } review(d, true);
+}
+
 $('shot').onclick = async () => { if (!$('diary').hidden) await tab(false); snap() };
-$('ns').onclick = async () => { cur.text = $('nx').value.trim(); cur.mod = Date.now(); if (await keep(cur)){ $('nd').close(); const S = stats(), A = cleanCta(cur?.cta) === myId() && (cur?.res || S.run) ? advice(S, costOf(openTrade()), leftToday(S)) : {}; const pc = cta(cleanCta(cur?.cta)), al = pc && cur.res ? light(pc) : null; say(al && al.k !== 'ok' ? `${pc.nombre}. ${al.t}` : rank(A.n) > rank(acc.nivel) ? `Nota guardada. Llevas ${S.run} ganadas: mira la recomendación en Riesgo` : A.n === undefined && A.t ? 'Nota guardada. Llegaste a tu pérdida máxima de hoy' : 'Nota guardada en Day trading') } };
+$('ns').onclick = async () => { putText(cur, $('nx').value.trim()); if (await keep(cur)) review(cur) };
+function published(cur, edited){ { const S = stats(), A = cleanCta(cur?.cta) === myId() && (cur?.res || S.run) ? advice(S, costOf(openTrade()), leftToday(S)) : {}; const pc = cta(cleanCta(cur?.cta)), al = pc && cur.res ? light(pc) : null; say(al && al.k !== 'ok' ? `${pc.nombre}. ${al.t}` : rank(A.n) > rank(acc.nivel) ? `Publicado. Llevas ${S.run} ganadas: mira la recomendación en Riesgo` : A.n === undefined && A.t ? 'Publicado. Llegaste a tu pérdida máxima de hoy' : edited ? 'Cambios publicados' : 'Publicado en Day trading') } }
 $('nl').onclick = () => $('nd').close();
 // Si la ventana se cierra de otra forma, lo escrito tampoco se pierde.
-$('nd').addEventListener('close', () => { const t = $('nx').value.trim(); if (cur && t !== cur.text){ cur.text = t; cur.mod = Date.now(); keep(cur) } cur = null });
-let nxT; $('nx').oninput = () => { clearTimeout(nxT); const n = cur; nxT = setTimeout(() => { if (n !== cur || !n) return; n.text = $('nx').value; n.mod = Date.now(); keep(n) }, 400) };
+$('nd').addEventListener('close', () => { const t = $('nx').value.trim(), n = cur; clearTimeout(nxT); if (cur && curK && t !== curText()){ putText(cur, t); keep(cur) } cur = null; if (n && !quiet) say('Quedó como borrador en Day trading'); quiet = false; if (!$('diary').hidden) draw() });
+let nxT; $('nx').oninput = () => { clearTimeout(nxT); const n = cur; nxT = setTimeout(() => { if (n !== cur || !n || !curK) return; putText(n, $('nx').value); keep(n) }, 400) };
 
 function marker(n, after){
   const box = el('div', {className:'res'}), bs = RES.map(([v,t]) => el('button', {textContent:t})); box.setAttribute('role','group'); box.setAttribute('aria-label','Resultado');
@@ -977,6 +1056,26 @@ function dayInfo(k){
   const a = listed.filter(i => dayKey(i.at) === k), c = a.length, w = a.filter(i => i.res === 'g').length, l = a.filter(i => i.res === 'p').length;
   return c+(c === 1 ? ' nota' : ' notas')+(w ? ', '+w+(w === 1 ? ' ganada' : ' ganadas') : '')+(l ? ', '+l+(l === 1 ? ' perdida' : ' perdidas') : '')+(a.some(amt) ? ', '+signed(a.reduce((s,i) => s+amt(i), 0)) : '');
 }
+function gallery(n, edit, bag, again){
+  const sl = slides(n), many = sl.length > 1, row = el('div', {className:'car', tabIndex:many ? 0 : -1}), dots = el('div', {className:'dots'}), num = el('span', {className:'num'});
+  for (const s of sl){
+    const f = el('figure'), l = label(s.tf);
+    if (s.img){ const u = URL.createObjectURL(s.img); bag.push(u); const b = el('button', {className:'pic'}, el('img', {src:u, alt:'Captura del gráfico de '+l, loading:'lazy'})); b.setAttribute('aria-label','Ampliar captura de '+l); b.onclick = () => { $('fi').src = u; $('full').showModal() }; f.append(b) }
+    else f.append(el('p', {className:'nada', textContent:'La captura todavía no se ha descargado.'}));
+    if (!edit){ if (many || s.t) f.append(el('figcaption', {}, el('b', {textContent:l})), ...(s.t ? [el('p', {className:'nar', textContent:s.t})] : [])) }
+    else { const t = el('textarea', {className:'pie', value:s.t, placeholder:'¿Qué ves en '+l+'?', rows:1}); t.setAttribute('aria-label','Texto de la captura de '+l); let w;
+      const put = async () => { clearTimeout(w); if (t.value === s.t) return; s.t = t.value; setPie(n, s.k, t.value); if (!await keep(n)) say('No se pudo guardar el texto') }; t.oninput = () => { clearTimeout(w); w = setTimeout(put, 400) }; t.onblur = put;
+      const q = el('button', {className:'qt', textContent:'Quitar'}); q.onclick = async () => { if (!q.dataset.si){ q.dataset.si = 1; q.textContent = 'Sí, quitar'; setTimeout(() => { delete q.dataset.si; q.textContent = 'Quitar' }, 4000); return }
+        t.onblur = null; clearTimeout(w); n.fuera = [...(n.fuera || []), s.k]; if (s.k === '0') Object.assign(n, {img:null, pic:false, pie:''}); else n.mas = n.mas.filter(m => m.k !== s.k); n.mod = Date.now(); await keep(n); postUi(); again() };
+      f.append(el('figcaption', {}, el('b', {textContent:l}), q), t) }
+    row.append(f); dots.append(el('i'));
+  }
+  const move = d => row.scrollBy({left:d*row.clientWidth, behavior:'smooth'}), arr = (t, d, p) => { const b = el('button', {className:'arr', innerHTML:`<svg viewBox="0 0 24 24"><path d="${p}"/></svg>`, onclick:() => move(d)}); b.setAttribute('aria-label', t); return b };
+  const pv = arr('Captura anterior', -1, 'm15 5-7 7 7 7'), nx = arr('Captura siguiente', 1, 'm9 5 7 7-7 7');
+  const paint = () => { const i = Math.max(0, Math.min(sl.length-1, Math.round(row.scrollLeft/(row.clientWidth || 1)))); [...dots.children].forEach((d,j) => d.className = j === i ? 'on' : ''); num.textContent = (i+1)+' de '+sl.length; pv.disabled = !i; nx.disabled = i === sl.length-1 };
+  if (many){ row.onscroll = paint; paint() }
+  return el('div', {className:'gal'+(sl.length ? '' : ' no')}, ...(sl.length ? [row] : []), ...(many ? [el('div', {className:'gx'}, pv, dots, num, nx)] : []));
+}
 function card(n){
   const st = el('span', {role:'status'}), box = el('textarea', {value:n.text, placeholder:'¿Qué pasó?', id:'n-'+n.id}); box.setAttribute('aria-label', 'Nota de las '+hour(n.at));
   let t; const put = async () => { clearTimeout(t); if (box.value === n.text) return; n.text = box.value; n.mod = Date.now(); st.textContent = await keep(n) ? 'Guardado' : 'Sin guardar' };
@@ -984,17 +1083,18 @@ function card(n){
   const no = el('button', {textContent:'No', hidden:true}), x = el('button', {textContent:'Borrar'});
   no.onclick = () => { no.hidden = true; x.textContent = 'Borrar' };
   x.onclick = async () => { if (no.hidden){ no.hidden = false; x.textContent = 'Sí, borrar'; return }
-    clearTimeout(t); box.onblur = null; const was = {...n}; Object.assign(n, {del:true, mod:Date.now(), text:'', img:null, pic:false}); if (!await keep(n)) Object.assign(n, was, {del:false}); draw() };
-  const a = el('article', {}, el('div', {className:'meta'}, el('b', {textContent:hour(n.at)}), el('span', {textContent:n.pic || n.img ? label(n.tf) : 'Nota'}), el('span', {textContent:n.price ? money(n.price) : ''}), st, el('div', {className:'ac'}, x, no)));
-  if (n.img){ const u = URL.createObjectURL(n.img); urls.push(u); const b = el('button', {className:'pic'}, el('img', {src:u, alt:'Captura del gráfico de '+label(n.tf), loading:'lazy'})); b.setAttribute('aria-label','Ampliar captura'); b.onclick = () => { $('fi').src = u; $('full').showModal() }; a.append(b) }
-  else if (n.pic) a.append(el('p', {className:'nada', textContent:'La captura todavía no se ha descargado.'}));
-  a.append(box, marker(n, () => { const h = document.getElementById('d-'+dayKey(n.at)); if (h) h.textContent = h.dataset.l+dayInfo(dayKey(n.at)) })); return a;
+    clearTimeout(t); box.onblur = null; const was = {...n}; Object.assign(n, {del:true, mod:Date.now(), fuera:[...(n.fuera || []), ...slides(n).map(s => s.k)], text:'', pie:'', img:null, pic:false, mas:[]}); if (!await keep(n)) Object.assign(n, was, {del:false}); postUi(); draw() };
+  const sl = slides(n), a = el('article', {}, el('div', {className:'meta'}, el('b', {textContent:hour(n.at)}), el('span', {textContent:sl.length ? sl.map(s => label(s.tf)).join(', ') : 'Nota'}), el('span', {textContent:n.price ? money(n.price) : ''}), st, el('div', {className:'ac'}, x, no)));
+  const cit = live().filter(i => i.cita === n.id).sort((x,y) => x.at-y.at), qb = el('button', {textContent:'Citar', onclick:() => quoteNote(n)}); x.before(qb);
+  a.dataset.id = n.id; if (sl.length){ const e = el('button', {textContent:drafts().some(i => i.de === n.id) ? 'Seguir editando' : 'Editar', onclick:() => editNote(n)}); x.before(e); a.append(gallery(n, false, urls)) }
+  a.append(sl.length ? el('p', {className:'nar gen', textContent:n.text, hidden:!n.text}) : box, ...quote(n), ...(cit.length ? [el('div', {className:'ci'}, el('span', {textContent:'Citada en'}), ...cit.map(i => el('button', {textContent:when(i.at), onclick:() => jump(i.id)})))] : []), marker(n, () => { const h = document.getElementById('d-'+dayKey(n.at)); if (h) h.textContent = h.dataset.l+dayInfo(dayKey(n.at)) })); return a;
 }
 const plain = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 function draw(){
   drawCt(); if (part !== 'd') return void (stale = false, dayDrawn = dayKey(Date.now()), setup || book.usa === 'f' && !isF() ? drawSetup() : part === 'e' ? drawStats() : drawRisk());
   const old = urls; urls = []; stale = false; dayDrawn = dayKey(Date.now());
-  const q = plain($('q').value.trim()), all = live().filter(n => !q || plain(n.text+' '+(n.res === 'g' ? 'ganada ' : n.res === 'p' ? 'perdida ' : '')+label(n.tf)+' '+longDay(n.at)+' '+dayName(n.at)).includes(q)).sort((a,b) => b.at-a.at), out = [];
+  const q = plain($('q').value.trim()), all = live().filter(n => !q || plain(n.text+' '+slides(n).map(s => s.t+' '+label(s.tf)).join(' ')+' '+(n.res === 'g' ? 'ganada ' : n.res === 'p' ? 'perdida ' : '')+label(n.tf)+' '+longDay(n.at)+' '+dayName(n.at)).includes(q)).sort((a,b) => b.at-a.at), out = [];
+  const dr = q ? [] : drafts().filter(d => !d.de).sort((a,b) => b.at-a.at); if (dr.length) out.push(el('h2', {className:'day'}, dr.length === 1 ? 'Borrador ' : 'Borradores ', el('span', {textContent:'Sin publicar, solo en este dispositivo'})), ...dr.map(d => { const s = slides(d); return el('div', {className:'dr'}, el('div', {}, el('b', {textContent:(d.cita ? 'Cita' : '')+(s.length ? (d.cita ? ' con ' : '')+(s.length === 1 ? '1 captura' : s.length+' capturas') : d.cita ? '' : 'Texto')}), el('span', {textContent:[s.map(i => label(i.tf)).join(', '), when(d.at)].filter(Boolean).join('. ')})), el('button', {textContent:'Revisar', onclick:() => review(d, !slides(d).length)})) }));
   listed = all; let k = ''; for (const n of all.slice(0, shown)){
     if (dayKey(n.at) !== k){ k = dayKey(n.at); const d = dayName(n.at), l = longDay(n.at), lead = d ? l+', ' : '';
       const sp = el('span', {id:'d-'+k, textContent:lead+dayInfo(k)}); sp.dataset.l = lead; out.push(el('h2', {className:'day'}, d || l[0].toUpperCase()+l.slice(1), ' ', sp)) }
@@ -1020,7 +1120,7 @@ addEventListener('visibilitychange', () => { if (document.hidden && document.act
 const toData = b => new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = no; f.readAsDataURL(b) });
 $('exp').onclick = async () => {
   if (!live().length) return say('Todavía no hay notas que copiar');
-  const a = await Promise.all(live().map(async n => ({...n, img:n.img ? await toData(n.img) : null})));
+  const a = await Promise.all(live().map(async n => ({...n, img:n.img ? await toData(n.img) : null, mas:await Promise.all((n.mas || []).map(async m => ({...m, img:m.img ? await toData(m.img) : null})))})));
   const f = new File([JSON.stringify({app:'btc-diario', v:1, notas:a})], 'day-trading-'+dayKey(Date.now())+'.json', {type:'application/json'});
   if (matchMedia('(pointer:coarse)').matches && navigator.canShare?.({files:[f]})) try { await navigator.share({files:[f]}); return } catch (e) { if (e.name === 'AbortError') return }
   const u = URL.createObjectURL(f); el('a', {href:u, download:f.name}).click(); setTimeout(() => URL.revokeObjectURL(u), 60000);
@@ -1030,9 +1130,8 @@ $('file').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f || !base) return;
   try {
     const j = JSON.parse(await f.text()); if (j.app !== 'btc-diario' || !Array.isArray(j.notas)) throw 0;
-    const got = j.notas.map(n => { if (typeof n.id !== 'string' || !Number.isFinite(n.at)) throw 0; let img = null;
-      if (n.img){ const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(n.img); if (!m) throw 0; img = new Blob([Uint8Array.from(atob(m[1]), c => c.charCodeAt(0))], {type:'image/jpeg'}) }
-      return {id:n.id, at:n.at, mod:+n.mod || n.at, tf:String(n.tf), price:+n.price || 0, text:String(n.text || ''), img, pic:!!img, res:cleanRes(n.res), cta:cleanCta(n.cta), monto:cleanUsd(n.monto), riesgo:cleanUsd(n.riesgo)} });
+    const got = j.notas.map(n => { if (typeof n.id !== 'string' || !Number.isFinite(n.at)) throw 0; const blob = d => { if (!d) return null; const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(d); if (!m) throw 0; return new Blob([Uint8Array.from(atob(m[1]), c => c.charCodeAt(0))], {type:'image/jpeg'}) }, img = blob(n.img);
+      return {id:n.id, at:n.at, mod:+n.mod || n.at, tf:String(n.tf), price:+n.price || 0, text:String(n.text || ''), img, pic:!!img, pie:String(n.pie || ''), mas:cleanMas((Array.isArray(n.mas) ? n.mas : []).map(m => ({...m, img:blob(m?.img)}))), fuera:cleanOut(n.fuera), cita:cleanId(n.cita), res:cleanRes(n.res), cta:cleanCta(n.cta), monto:cleanUsd(n.monto), riesgo:cleanUsd(n.riesgo)} });
     // si una nota está en los dos lados, queda la editada más tarde
     const add = got.filter(n => { const o = notes.find(i => i.id === n.id); if (o?.del) n.mod = Date.now(); return !o || o.del || n.mod > o.mod });
     await write(s => add.forEach(n => s.put(n)));
@@ -1081,28 +1180,32 @@ async function syncNow(){
     let changed = false; const byId = new Map(notes.map(n => [n.id, n]));
     await pool(Object.keys(files).filter(p => /^notas\/[a-z0-9]+\.json$/i.test(p)), async p => {
       const id = p.slice(6,-5); if (cloud.sha[p] === files[p] && byId.has(id)) return;
-      if (document.activeElement?.id === 'n-'+id || cur?.id === id) return; // se está escribiendo aquí: se une en la siguiente vuelta
+      if (document.activeElement?.closest('article')?.dataset.id === id && typing() || cur?.id === id) return; // se está escribiendo aquí: se une en la siguiente vuelta
       const j = JSON.parse(await (await readBlob(files[p])).text());
       if (me !== cloud || j.id !== id || !Number.isFinite(j.at) || !Number.isFinite(j.mod)) return;
-      const n = byId.get(id);
+      const n = byId.get(id), jm = {mas:cleanMas(j.mas), fuera:cleanOut(j.fuera)};
       if (!n || j.mod > n.mod){
-        const v = {id, at:j.at, mod:j.mod, tf:String(j.tf), price:+j.price || 0, text:String(j.text || ''), pic:!!j.pic, res:cleanRes(j.res), cta:cleanCta(j.cta), monto:cleanUsd(j.monto), riesgo:cleanUsd(j.riesgo), del:!!j.del, img:j.del ? null : n?.img || null};
+        const v = {...jm, pie:String(j.pie || ''), cita:cleanId(j.cita), id, at:j.at, mod:j.mod, tf:String(j.tf), price:+j.price || 0, text:String(j.text || ''), pic:!!j.pic, res:cleanRes(j.res), cta:cleanCta(j.cta), monto:cleanUsd(j.monto), riesgo:cleanUsd(j.riesgo), del:!!j.del, img:j.del || jm.fuera.includes('0') ? null : n?.img || null};
+        if (!v.del && n && !n.del && joinPics(v, n)) v.mod = Date.now();
         await write(s => s.put(v)); if (n) Object.assign(n, v); else { notes.push(v); byId.set(id, v) } changed = true;
-      }
+      } else if (!n.del && !j.del && n.mod > j.mod){ n.mas ||= []; n.fuera ||= []; if (joinPics(n, jm)){ n.mod = Date.now(); await write(s => s.put(n)); changed = true } }
       cloud.sha[p] = files[p]; cloud.up[id] = Math.max(cloud.up[id] || 0, j.mod);
     });
     await pool(notes.filter(n => !n.del && n.pic && !n.img && files[`capturas/${n.id}.jpg`]), async n => {
       const b = await readBlob(files[`capturas/${n.id}.jpg`]); n.img = new Blob([b], {type:'image/jpeg'}); await write(s => s.put(n)); changed = true });
-    if (me !== cloud) return; saveCloud();
+    await pool(notes.filter(n => !n.del).flatMap(n => (n.mas || []).filter(m => !m.img && files[picPath(n, m.k)]).map(m => [n, m])), async ([n, m]) => {
+      m.img = new Blob([await readBlob(files[picPath(n, m.k)])], {type:'image/jpeg'}); await write(s => s.put(n)); changed = true });
+    if (me !== cloud) return; saveCloud(); postUi();
     if (changed){ if ($('diary').hidden || typing()) stale = true; else draw() }
-    for (const n of [...notes]){
+    for (const n of notes.filter(n => !n.borr)){
       const p = `notas/${n.id}.json`, i = `capturas/${n.id}.jpg`, m = n.mod;
       if (!n.del && n.img && !files[i]) await putFile(files, i, n.img);
+      if (!n.del) for (const x of [...(n.mas || [])]) if (x.img && !files[picPath(n, x.k)]){ await putFile(files, picPath(n, x.k), x.img); if (me !== cloud) return }
       if (m > (cloud.up[n.id] || 0) || !files[p]){
-        await putFile(files, p, asJson({id:n.id, at:n.at, mod:m, tf:n.tf, price:n.price, text:n.text, pic:!!(n.pic || n.img), res:cleanRes(n.res), cta:cleanCta(n.cta), monto:cleanUsd(n.monto), riesgo:cleanUsd(n.riesgo), del:!!n.del}));
+        await putFile(files, p, asJson({id:n.id, at:n.at, mod:m, tf:n.tf, price:n.price, text:n.text, pic:!!(n.pic || n.img), pie:n.pie || '', mas:(n.mas || []).map(({img, ...x}) => x), fuera:n.fuera || [], cita:n.cita || '', res:cleanRes(n.res), cta:cleanCta(n.cta), monto:cleanUsd(n.monto), riesgo:cleanUsd(n.riesgo), del:!!n.del}));
         if (me !== cloud) return; cloud.sha[p] = files[p]; cloud.up[n.id] = m; saveCloud();
       }
-      if (n.del && files[i]){ await gh(at('contents/'+i), {method:'DELETE', body:{message:'Borrar', sha:files[i]}}); delete files[i] }
+      for (const f of new Set([...(n.del ? ['0'] : []), ...(n.fuera || [])].map(k => k === '0' && n.img ? '' : picPath(n, k)))) if (files[f]){ await gh(at('contents/'+f), {method:'DELETE', body:{message:'Borrar', sha:files[f]}}); delete files[f] }
       if (me !== cloud) return;
     }
     syncText('Sincronizado a las '+hour(Date.now()));
