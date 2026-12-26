@@ -480,7 +480,7 @@ addEventListener('pointermove', e => {
   if (tool && e.pointerType === 'mouse' && inPlot(q)){ magnet(q, false, tool); dirty = true }
   if (!tool && e.pointerType === 'mouse' && !e.buttons){ const h = inPlot(q) && e.target.closest('#chart') && grab(q.x,q.y); $('wrap').classList.toggle('hit', !!h && !h.soft) }
 });
-function tapPill(q){ const id = pillAt(q), d = id && items.find(i => i.id === id); if (!d || d.fin || d.lock) return; if (sel !== id){ sel = id; ui() } if (sub !== 'm') setSub('m') } // tocar un letrero abre el tamaño
+function tapPill(q){ const id = pillAt(q), d = id && items.find(i => i.id === id); if (!d || d.fin || d.lock) return; if (sel !== id){ sel = id; ui() } if (sub !== 'p') setSub('p') } // tocar un letrero abre el tamaño
 function up(e){
   const q = pos(e);
   if (active === e.pointerId){
@@ -499,8 +499,25 @@ addEventListener('pointerup', up); addEventListener('pointercancel', up);
 function paintTfs(){ for (const b of $('tfs').children) b.setAttribute('aria-pressed', b.dataset.tf === tf[0]) }
 $('tfs').innerHTML = TFS.map((t,i) => `<button data-tf="${t[0]}" aria-label="${t[1]}">${SHORT[i]}</button>`).join('');
 $('tfs').onclick = e => { const b = e.target.closest('button'); if (b && b.dataset.tf !== tf[0]){ if (draft) setTool(''); open(TFS.find(t => t[0] === b.dataset.tf)) } };
+/* Mover el cuadro de opciones: se arrastra de la barrita o de sus botones, y recuerda su lugar en vertical y en horizontal */
+const boxAt = store.get('caja', {}) || {}, turn = () => $('wrap').clientWidth > $('wrap').clientHeight ? 'h' : 'v'; let boxMv = null, boxMoved = false;
+function placeBox(){ // siempre completo dentro del gráfico, aunque crezca o gires el teléfono
+  const e = $('edit'), W = $('wrap'), p = boxAt[turn()]; if (e.hidden) return; const x = Number.isFinite(p?.x) ? p.x : 10, y = Number.isFinite(p?.y) ? p.y : 10;
+  e.style.left = Math.max(4, Math.min(x, W.clientWidth-e.offsetWidth-4))+'px'; e.style.top = Math.max(4, Math.min(y, W.clientHeight-e.offsetHeight-4))+'px';
+}
+{ const seen = new ResizeObserver(placeBox); seen.observe($('edit')); seen.observe($('wrap')) }
+$('edit').addEventListener('pointerdown', e => { boxMoved = false; if (e.button || boxMv || !e.target.closest('#mv,#eb')) return; const b = $('edit'); boxMv = {id:e.pointerId, x:e.clientX, y:e.clientY, l:b.offsetLeft, t:b.offsetTop} });
+addEventListener('pointermove', e => {
+  const m = boxMv; if (m?.id !== e.pointerId) return; const dx = e.clientX-m.x, dy = e.clientY-m.y;
+  if (!boxMoved){ if (Math.hypot(dx,dy) < 7) return; boxMoved = true; $('edit').classList.add('mov') }
+  boxAt[turn()] = {x:m.l+dx, y:m.t+dy}; placeBox();
+});
+for (const k of ['pointerup','pointercancel']) addEventListener(k, e => { if (boxMv?.id !== e.pointerId) return; boxMv = null; $('edit').classList.remove('mov'); if (boxMoved){ boxAt[turn()] = {x:$('edit').offsetLeft, y:$('edit').offsetTop}; store.set('caja', boxAt) } });
+$('edit').addEventListener('click', e => { if (boxMoved && e.detail){ boxMoved = false; e.stopPropagation(); e.preventDefault() } }, true); // al soltar no se oprime el botón
+$('edit').addEventListener('touchmove', e => { if (boxMv && e.cancelable) e.preventDefault() }, {passive:false}); // sin esto Chrome lo toma como desplazamiento y se come el siguiente toque
+$('mv').onkeydown = e => { const d = {ArrowLeft:[-20,0], ArrowRight:[20,0], ArrowUp:[0,-20], ArrowDown:[0,20]}[e.key]; if (!d) return; e.preventDefault(); boxAt[turn()] = {x:$('edit').offsetLeft+d[0], y:$('edit').offsetTop+d[1]}; placeBox(); boxAt[turn()] = {x:$('edit').offsetLeft, y:$('edit').offsetTop}; store.set('caja', boxAt) };
 let sub = '';
-function setSub(v){ sub = sub === v ? '' : v; for (const [k, e, b] of [['c','e1','ec'],['t','e2','et'],['x','e3','ex'],['r','e4','er'],['p','e5','ep'],['m','e6','elo']]){ $(e).hidden = sub !== k; $(b).setAttribute('aria-expanded', sub === k) } }
+function setSub(v){ sub = sub === v ? '' : v; for (const [k, e, b] of [['c','e1','ec'],['t','e2','et'],['x','e3','ex'],['r','e4','er'],['p','e5','ep']]){ $(e).hidden = sub !== k; $(b).setAttribute('aria-expanded', sub === k) } }
 $('pos').innerHTML = Array.from({length:9}, (_, i) => `<button data-p="${i}" aria-label="${['Arriba','En medio','Abajo'][Math.floor(i/3)]} ${['izquierda','centro','derecha'][i%3]}"><i></i></button>`).join('');
 $('sws').innerHTML = COLORS.map((c,i) => `<button class="sw" data-c="${c}" aria-label="Color ${i+1}" style="--c:${c}"><i></i></button>`).join('');
 const tools = [...document.querySelectorAll('[data-tool]')];
@@ -509,7 +526,7 @@ function ui(){
   dirty = true; const d = items.find(i => i.id === sel); if (!d) sel = null;
   tools.forEach(b => b.dataset.tool ? b.setAttribute('aria-pressed', b.dataset.tool === tool) : b.hidden = !tool);
   $('edit').inert = !$('panel').hidden; list();
-  $('edit').hidden = !d || hidden;
+  $('edit').hidden = !d || hidden; placeBox();
   if (d){ if (document.activeElement !== $('name') || $('name').dataset.id !== d.id) $('name').value = d.name; $('name').dataset.id = d.id;
     for (const s of $('sws').children) s.setAttribute('aria-pressed', s.dataset.c === d.color);
     $('ec').style.setProperty('--c', d.color); $('cx').value = d.color; $('del').disabled = !!d.lock;
@@ -749,13 +766,13 @@ function moveTrade(d, o, k, p){
   else { d.b.p = p.p; d.s = e+Math.abs(o.s-e)*(p.p > e ? -1 : 1) }
 }
 function tradeUi(d){
-  const t = d.type === 'trade', open = t && !d.fin; for (const k of ['ep','ef','er','elo']) $(k).hidden = !open;
-  $('esl').hidden = !t; $('esl').setAttribute('aria-pressed', !!d.lim); $('eslp').style.display = d.lim ? 'none' : ''; $('esl').title = d.lim ? 'Mostrar letreros' : 'Quitar letreros'; $('esl').setAttribute('aria-label', $('esl').title); $('elo').disabled = !!d.lock;
+  const t = d.type === 'trade', open = t && !d.fin; for (const k of ['ep','ef','er']) $(k).hidden = !open;
+  $('esl').hidden = !t; $('esl').setAttribute('aria-pressed', !!d.lim); $('eslp').style.display = d.lim ? 'none' : ''; $('esl').title = d.lim ? 'Mostrar letreros' : 'Quitar letreros'; $('esl').setAttribute('aria-label', $('esl').title);
   $('ec').hidden = $('et').hidden = $('es').hidden = t; if (t) $('ex').hidden = true; $('ek').hidden = t && !open; $('ef').disabled = !!d.lock; $('ep').disabled = !!d.lock;
-  if (sub && (t ? !open || 'ctx'.includes(sub) : 'rpm'.includes(sub))) setSub(sub);
+  if (sub && (t ? !open || 'ctx'.includes(sub) : 'rp'.includes(sub))) setSub(sub);
   if (!open) return; sizeUi(d); const p = plan(d), [g1, p1] = $('e4').children;
   g1.innerHTML = `Tocó objetivo <span class="nb">${signed(p.gain)}</span>`; p1.innerHTML = `Tocó stop <span class="nb">${signed(-p.risk)}</span>`;
-  if (!$('e5').contains(document.activeElement)){ $('p-e').value = money(d.a.p); $('p-s').value = money(d.s); $('p-t').value = money(d.b.p) }
+  const at = [d.id, d.a.p, d.s, d.b.p].join(); if ($('p-ok').hidden || $('p-ok').dataset.at !== at){ $('p-ok').hidden = true; $('p-ok').dataset.at = at; $('p-e').value = money(d.a.p); $('p-s').value = money(d.s); $('p-t').value = money(d.b.p) }
 }
 // Tamaño a mano: dólares a perder o lotes, con lo que de verdad acepta el broker
 function sizeUi(d){
@@ -767,7 +784,11 @@ function sizeUi(d){
   const more = off && p.risk < T && !$('m-b').disabled, stop = off && d.a.p+Math.sign(d.s-d.a.p)*T/p.q;
   $('m-1').hidden = !more; if (more) $('m-1').innerHTML = `Usar ${lots(p.q+st)}<span>Pierdes ${usd(one*(p.q+st))}</span>`;
   $('m-2').hidden = !(stop > 0); if (stop > 0){ $('m-2').innerHTML = `Mover stop a ${money(stop)}<span>Pierdes ${usd(T)} con ${lots(p.q)}</span>`; $('m-2').dataset.s = stop }
-  $('m-0').hidden = !M; $('m-0').textContent = 'Volver a '+LEVELS[acc.nivel].toLowerCase();
+  const L = F && goal(0) || acc.nivel === 4 ? [0,4,1,2] : [0,1,2], all = acc.nivel === 3 && !M;
+  $('m-n').innerHTML = L.map(i => `<button data-i="${i}" aria-pressed="${!M && i === acc.nivel}">${goal(i)?.name || LEVELS[i]}<span>−${usd(plan(d, i).risk)}</span></button>`).join('')+`<button data-c aria-pressed="${all}"><img src="btc-192.png" alt="" width="20" height="20">${all ? 'All in' : 'Moneda'}</button>`;
+  $('m-f').hidden = !all && !flip; $('m-fa').hidden = all || flip !== 'a'; $('m-fc').hidden = !all && flip !== 'a'; $('m-fc').textContent = all ? 'Quitar all in' : 'Mejor conservador';
+  $('m-ft').textContent = all ? 'All in activo hasta que cierres una operación.' : flip === 'g' ? 'Girando' : flip === 'a' ? `Cayó all in: si toca el stop pierdes ${usd(plan(d, 3).risk)} de ${usd(B)}.` : 'Cayó conservador. Ya quedó puesto.';
+  if (!$('m-fa').hidden) $('m-1').hidden = $('m-2').hidden = true;
 }
 let sizeWas = null; // mientras escribe se ve en vivo; al terminar cuenta como un solo cambio
 for (const [id, k] of [['m-u','m'],['m-l','l']]){
@@ -781,16 +802,21 @@ const setLots = l => change(d => Object.assign(d, cleanMan({c:myId(), l:Math.rou
 const lotsNow = () => { const d = items.find(i => i.id === sel); return d ? plan(d).q/acc.lote : 0 };
 $('m-a').onclick = () => setLots(Math.max(acc.paso, lotsNow()-acc.paso)); $('m-b').onclick = $('m-1').onclick = () => setLots(lotsNow()+acc.paso);
 $('m-2').onclick = e => { const s = +e.currentTarget.dataset.s; change(d => { d.s = Math.round(s*100)/100 }) };
-$('m-0').onclick = () => change(d => { delete d.man });
-$('elo').onclick = () => setSub('m');
+// Niveles y moneda desde el mismo cuadro; elegir uno quita lo que se haya escrito a mano
+const useLevel = i => { flip = ''; if (items.find(d => d.id === sel)?.man) change(d => { delete d.man }); const gl = goal(i); setAcc({nivel:i, ...(gl && !gl.days ? {ini:Date.now()} : {})}); ui() };
+$('m-n').onclick = async e => { const b = e.target.closest('button'); if (!b || flip === 'g') return; if (b.dataset.i) return useLevel(+b.dataset.i);
+  if (!(cap() > 0)) return say('Ya no tienes margen en esta cuenta'); const id = sel; if (acc.nivel === 3) setAcc({nivel:0}); flip = 'g'; ui(); $('m-n').querySelector('img').classList.add('go'); await new Promise(r => setTimeout(r, 1200));
+  flip = toss(); if (flip === 'c'){ setAcc({nivel:0}); if (sel === id && items.find(d => d.id === id)?.man) change(d => { delete d.man }) } ui() };
+$('m-fa').onclick = () => useLevel(3); $('m-fc').onclick = () => useLevel(0);
 $('esl').onclick = () => { change(d => { if (d.lim) delete d.lim; else d.lim = true }); if (items.find(i => i.id === sel)?.lim) say('Letreros ocultos. Toca la operación para volver a mostrarlos') };
 $('ep').onclick = () => setSub('p'); $('er').onclick = () => { ui(); setSub('r') };
 $('ef').onclick = () => change(d => { const e = d.a.p; d.b.p = 2*e-d.b.p; d.s = 2*e-d.s });
 $('p-ok').onclick = () => {
   const [e, s, t] = ['p-e','p-s','p-t'].map(k => num($(k).value)); if (!(e > 0 && s > 0 && t > 0)) return say('Escribe los tres precios');
   if (!((s-e)*(t-e) < 0)) return say('El stop y el objetivo deben quedar en lados contrarios de la entrada');
-  document.activeElement?.blur(); change(d => { d.a.p = e; d.s = s; d.b.p = t }); setSub('p');
+  document.activeElement?.blur(); $('p-ok').hidden = true; change(d => { d.a.p = e; d.s = s; d.b.p = t });
 };
+for (const k of ['p-e','p-s','p-t']){ $(k).oninput = () => { $('p-ok').hidden = false }; $(k).onkeydown = e => { if (e.key === 'Enter'){ e.preventDefault(); $('p-ok').click() } } } // lo escrito se queda hasta aplicarlo
 let closing = false;
 $('e4').onclick = async e => { // cierra la operación: congela sus números y crea la nota con la captura
   const r = e.target.closest('button')?.dataset.r, d = items.find(i => i.id === sel); if (!r || !d || closing) return; closing = true;
@@ -923,6 +949,7 @@ function advice(S, cost, left){
 const openTrade = () => items.find(i => i.id === sel && i.type === 'trade' && !i.fin) || [...items].reverse().find(i => i.type === 'trade' && !i.fin);
 const costOf = op => n => op ? plan(op, n).risk : n === 3 && isF() ? leftToday(stats()) : cap()*pctOf(n)/100;
 const leftToday = S => isF() ? prop().left : (bank()-S.today)*rules().dia/100+S.today;
+const toss = () => crypto.getRandomValues(new Uint8Array(1))[0] & 1 ? 'a' : 'c';
 let flip = ''; // '' sin lanzar, 'a' cayó all in, 'c' cayó conservador
 function drawFlip(){
   const B = cap(), on = acc.nivel === 3, op = openTrade(), risk = costOf(op)(3);
@@ -932,7 +959,7 @@ function drawFlip(){
 $('flip-b').onclick = async () => {
   if (!(cap() > 0)) return say('Ya no tienes margen en esta cuenta'); $('flip-b').disabled = true; const c = $('coin'); c.classList.remove('go'); void c.offsetWidth; c.classList.add('go'); $('flip-t').textContent = 'Girando';
   await new Promise(r => setTimeout(r, matchMedia('(prefers-reduced-motion:reduce)').matches ? 200 : 1200));
-  flip = crypto.getRandomValues(new Uint8Array(1))[0] & 1 ? 'a' : 'c'; $('flip-b').disabled = false; if (flip === 'c') setAcc({nivel:0}); drawRisk();
+  flip = toss(); $('flip-b').disabled = false; if (flip === 'c') setAcc({nivel:0}); drawRisk();
 };
 $('flip-y').onclick = () => { flip = ''; setAcc({nivel:3}); drawRisk() };
 $('flip-n').onclick = () => { flip = ''; setAcc({nivel:0}); drawRisk() };
