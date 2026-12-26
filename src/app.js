@@ -151,7 +151,7 @@ setInterval(day, 60000);
 function header(){
   const l = bars[bars.length-1]; if (!l) return; watch(l.close); demoTick(l.close);
   $('price').textContent = money(l.close); document.title = money(l.close)+' BTC';
-  if (open24){ const p = (l.close/open24-1)*100; $('chg').textContent = (p >= 0 ? '+' : '')+p.toFixed(2)+'% en 24 h'; $('chg').style.color = p >= 0 ? 'var(--up)' : 'var(--down)' }
+  if (open24){ const p = (l.close/open24-1)*100; $('chg').textContent = (p >= 0 ? '+' : '')+p.toFixed(2)+'%'; $('chg').append(el('span', {textContent:' en 24 h'})); $('chg').style.color = p >= 0 ? 'var(--up)' : 'var(--down)' }
 }
 function closeAt(){ const t = bars[bars.length-1].t; if (tf[0] !== '1M') return t+tf[2]; const d = new Date(t*1000); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth()+1, 1)/1000 }
 setInterval(() => {
@@ -216,7 +216,8 @@ $('nyb').onclick = () => {
 nyUi();
 
 /* ---------- Dibujos: se guardan por fecha real y precio, así valen en todas las temporalidades ---------- */
-const KIND = {zone:'Zona', line:'Línea', hline:'Horizontal', arrow:'Flecha', circle:'Círculo', text:'Texto', trade:'Operación', pos:'Operación abierta'};
+const KIND = {zone:'Zona', line:'Línea', hline:'Horizontal', arrow:'Flecha', circle:'Círculo', text:'Texto', trade:'Operación', pos:'Operación abierta', ord:'Orden pendiente'};
+const isP = d => d?.type === 'pos' || d?.type === 'ord'; // operaciones y órdenes de la demo
 const ONE = {hline:1, text:1}, MARKS = {arrow:1, circle:1, text:1}, RINGS = {zone:1, hline:1}; // de un solo punto, marcadores, y los que avisan
 let items = store.get('items', []), past = [], future = [], tool = '', sel = null, draft = null, drag = null, hidden = false;
 let color = store.get('color', COLORS[0]);
@@ -232,7 +233,7 @@ function track(){
 }
 track();
 function save(){ store.set('items', items); if (track()) later(); ui() }
-function step(from, to){ if (!from.length) return; to.push(copy(items)); const now = items.filter(d => d.type === 'pos'); items = [...from.pop().filter(d => d.type !== 'pos'), ...now]; /* deshacer no toca las operaciones de la demo */ sel = null; draft = drag = null; save() }
+function step(from, to){ if (!from.length) return; to.push(copy(items)); const now = items.filter(isP); items = [...from.pop().filter(d => !isP(d)), ...now]; /* deshacer no toca las operaciones de la demo */ sel = null; draft = drag = null; save() }
 
 function timeToIdx(t){
   const n = bars.length; if (!n) return 0;
@@ -278,14 +279,15 @@ function render(){
   if (!s) return;
   const P = plot(); $('wrap').style.setProperty('--r', W-P.w+10+'px'); $('wrap').style.setProperty('--b', H-P.h+10+'px'); g.save(); g.beginPath(); g.rect(0,0,P.w,P.h); g.clip();
   { const v = ts.getVisibleLogicalRange(); $('now').hidden = !v || v.to > bars.length-1 && v.from < bars.length-1 && series.priceScale().options().autoScale }
-  paintNy(s, P); pills.length = 0;
-  if (!hidden) for (const d of draft ? [...items, draft] : items) if (d === draft || shown_(d)) paint(d, P);
+  paintNy(s, P); pills.length = 0; axis.length = 0;
+  if (!hidden) for (const d of draft ? [...items, draft] : items) if (d === draft || shown_(d)) paint(d, P); if (tk && !hidden) paintPos(tkItem(), P);
   if (snapped && (tool || drag)){
     const c = px(snapped), t = snapped.l+' '+money(snapped.p); g.font = '600 13px Inter,system-ui,sans-serif'; const w = g.measureText(t).width;
     g.strokeStyle = ink(); g.lineWidth = 2; g.beginPath(); g.arc(c.x,c.y,9,0,7); g.stroke();
     const x = Math.max(6, Math.min(c.x-w/2, P.w-w-6)), y = c.y < 60 ? c.y+34 : c.y-26; g.fillStyle = ink(); g.fillRect(x-6,y-14,w+12,20); g.fillStyle = look.bg; g.fillText(t,x,y);
   }
   g.restore();
+  if (axis.length) paintAxis(W, P);
 }
 // Lados de una zona en pantalla. ext: 1 izquierda, 2 derecha, 3 los dos
 const sides = (d, a, b) => [d.ext & 1 ? -1e4 : Math.min(a.x,b.x), d.ext & 2 ? 1e5 : Math.max(a.x,b.x)];
@@ -337,7 +339,7 @@ function paintMark(d, a, b, on, P){ // flecha, círculo y texto
   if (d.name){ g.textAlign = 'center'; g.fillText(d.name, lx, ly); g.textAlign = 'left' }
 }
 function paint(d, P){
-  if (d.type === 'pos') return paintPos(d, P);
+  if (isP(d)) return paintPos(d, P);
   const a = px(d.a), b = d.b && px(d.b), on = d.id === sel; if (a.y === null || b && b.y === null) return;
   g.strokeStyle = g.fillStyle = d.color === '#eef1f3' ? ink() : d.color; g.lineWidth = on ? 2.5 : 1.75; g.font = '600 13px Inter,system-ui,sans-serif';
   const pos = d.pos || 0, col = pos%3, row = Math.floor(pos/3), mark = MARKS[d.type]; let lx, ly;
@@ -359,7 +361,7 @@ function paint(d, P){
 }
 function dots(d){ for (const h of handles(d)){ g.beginPath(); g.arc(h.x,h.y,5.5,0,7); g.fillStyle = look.bg; g.fill(); g.lineWidth = 2; g.stroke() } }
 function handles(d){
-  if (d.type === 'pos') return chips(d);
+  if (isP(d)) return circles(d);
   if (ONE[d.type] || d.lock || d.fin) return [];
   if (d.type === 'trade'){ const a = px(d.a), b = px(d.b); return [{x:a.x,y:a.y,k:'e'},{x:a.x,y:series.priceToCoordinate(d.s),k:'s'},{x:a.x,y:b.y,k:'t'}, ...(d.ext ? [] : [{x:b.x,y:a.y,k:'w'}])] }
   const a = px(d.a), b = px(d.b), H = [{...a,tx:'a',py:'a'},{...b,tx:'b',py:'b'}];
@@ -368,11 +370,11 @@ function handles(d){
 }
 function hit(x, y, touch){
   if (hidden || !bars.length) return null; const m = touch ? 16 : 7;
-  const s = items.find(d => d.id === sel);
-  if (s) for (const h of handles(s)) if (Math.hypot(h.x-x,h.y-y) < m+4) return {d:s, h};
-  if (s?.type === 'pos') for (const k of ['s','g']) if (eff(s)[k] && Math.abs(series.priceToCoordinate(eff(s)[k])-y) < m) return {d:s, h:{k}};
+  const s = tk ? tkItem() : items.find(d => d.id === sel);
+  if (s) for (const h of handles(s)) if (Math.hypot(h.x-x,h.y-y) < m+(isP(s) ? 12 : 4)) return {d:s, h};
+  if (isP(s)) for (const h of circles(s)) if (Math.abs(h.y-y) < m) return {d:s, h};
   for (let i = items.length-1; i >= 0; i--){
-    const d = items[i]; if (!shown_(d)) continue; if (d.type === 'pos'){ if ([d.a.p, d.s, d.g].some(p => p && Math.abs(series.priceToCoordinate(p)-y) < m)) return {d}; continue } const a = px(d.a), b = d.b && px(d.b);
+    const d = items[i]; if (!shown_(d)) continue; if (isP(d)){ if ([d.a.p, d.s, d.g].some(p => p && Math.abs(series.priceToCoordinate(p)-y) < m)) return {d}; continue } const a = px(d.a), b = d.b && px(d.b);
     if (d.type === 'hline'){ if (Math.abs(a.y-y) < m) return {d} }
     else if (d.type === 'text'){ const t = boxes.get(d.id); if (t && x > a.x-m/2 && x < a.x+t.w+m/2 && y > a.y-m/2 && y < a.y+t.h+m/2) return {d} }
     else if (d.type === 'line' || d.type === 'arrow'){
@@ -389,7 +391,7 @@ function hit(x, y, touch){
   }
   return null;
 }
-function grab(x, y, touch){ const h = hit(x, y, touch); if (h?.d.lock || h?.d.fin || h?.d.type === 'pos' && !h.h) h.soft = true; return h } // lo bloqueado se selecciona, no se mueve
+function grab(x, y, touch){ const h = hit(x, y, touch); if (h?.d.lock || h?.d.fin || isP(h?.d) && !h.h) h.soft = true; return h } // lo bloqueado se selecciona, no se mueve
 const freeze = f => chart.applyOptions({handleScroll:!f, handleScale:!f});
 /* ---------- Avisos: el precio toca una zona o una línea horizontal ---------- */
 let cloud = null; let alerts = store.get('avisos', false) && 'Notification' in self && Notification.permission === 'granted';
@@ -453,8 +455,8 @@ function finish(){ const d = draft; if (d.type === 'text' && !d.name) d.name = '
 
 let tap = null, active = null;
 $('wrap').addEventListener('pointerdown', e => {
-  if (e.button || !bars.length || e.target.closest('button,#edit,#pe,.pn,#hist,#capas') || active !== null && active !== e.pointerId) return;
-  const q = pos(e); if (!inPlot(q)) return; if ($('edit').contains(document.activeElement) || $('pe').contains(document.activeElement)) document.activeElement.blur(); panel(false); lookPanel(false);
+  if (e.button || !bars.length || e.target.closest('button,#edit,#tk,.pn,#hist,#capas') || active !== null && active !== e.pointerId) return;
+  const q = pos(e); if (!inPlot(q)) return; if ($('edit').contains(document.activeElement) || $('tk').contains(document.activeElement)) document.activeElement.blur(); panel(false); lookPanel(false);
   if (tool){
     active = e.pointerId; const p = magnet(q, e.pointerType !== 'mouse', tool);
     if (draft){ draft.b = p; draft.second = true }
@@ -463,7 +465,7 @@ $('wrap').addEventListener('pointerdown', e => {
   }
   const h = grab(q.x,q.y,e.pointerType !== 'mouse');
   tap = {...q, id:h ? h.d.id : null};
-  if (h && !h.soft){ active = e.pointerId; freeze(true); sel = h.d.id; drag = {q, h:h.h, d0:copy(h.d.type === 'pos' ? eff(h.d) : h.d), before:copy(items), moved:false}; ui() }
+  if (h && !h.soft){ active = e.pointerId; freeze(true); sel = h.d.id === '_t' ? null : h.d.id; drag = {q, h:h.h, d0:copy(isP(h.d) ? eff(h.d) : h.d), before:copy(items), moved:false}; ui() }
 }, true);
 addEventListener('pointermove', e => {
   if (!bars.length) return; const q = pos(e);
@@ -472,6 +474,7 @@ addEventListener('pointermove', e => {
     if (draft){ const p = magnet(q, touch, draft.type); if (draft.b) draft.b = p; else draft.a = p; dirty = true; return }
     if (drag){
       if (!drag.moved && Math.hypot(q.x-drag.q.x,q.y-drag.q.y) < 4) return; drag.moved = true;
+      if (isP(drag.d0)){ dragLevel(drag, pt(q.x, q.y).p); dirty = true; return }
       const d = items.find(i => i.id === drag.d0.id), o = drag.d0;
       if (drag.h?.k) moveTrade(d, o, drag.h.k, drag.h.k === 'w' ? pt(q.x, q.y) : magnet(q, touch, d.type));
       else if (drag.h){ const p = magnet(q, touch, d.type); d[drag.h.tx].t = p.t; d[drag.h.py].p = p.p }
@@ -483,16 +486,16 @@ addEventListener('pointermove', e => {
   if (tool && e.pointerType === 'mouse' && inPlot(q)){ magnet(q, false, tool); dirty = true }
   if (!tool && e.pointerType === 'mouse' && !e.buttons){ const h = inPlot(q) && e.target.closest('#chart') && grab(q.x,q.y); $('wrap').classList.toggle('hit', !!h && !h.soft) }
 });
-function tapPill(q){ const id = pillAt(q), d = id && items.find(i => i.id === id); if (!d || d.type === 'pos' || d.fin || d.lock) return; if (sel !== id){ sel = id; ui() } if (sub !== 'p') setSub('p') } // tocar un letrero abre el tamaño
+function tapPill(q){ const id = pillAt(q), d = id && items.find(i => i.id === id); if (!d || isP(d) || d.fin || d.lock) return; if (sel !== id){ sel = id; ui() } if (sub !== 'p') setSub('p') } // tocar un letrero abre el tamaño
 function up(e){
   const q = pos(e);
   if (active === e.pointerId){
     active = null; snapped = null; dirty = true;
-    if (e.type === 'pointercancel'){ if (drag){ items = drag.before; drag = null; freeze(false) } draft = null; dirty = true; return }
+    if (e.type === 'pointercancel'){ if (drag){ const m = drag; if (!isP(m.d0)) items = m.before; drag = null; if (isP(m.d0)) dropLevel(m, true); freeze(false) } draft = null; dirty = true; return }
     if (draft){
       const far = Math.hypot(q.x-tap.x,q.y-tap.y) > 6;
       if (ONE[draft.type] || draft.type === 'trade' || far || draft.second){ delete draft.second; finish() } else say('Ahora marca el segundo punto');
-    } else if (drag){ freeze(false); const m = drag; drag = null; if (m.d0.type === 'pos') dropLevel(m); else if (m.moved) commit(m.before); else { ui(); tapPill(q) } }
+    } else if (drag){ freeze(false); const m = drag; drag = null; if (isP(m.d0)) dropLevel(m); else if (m.moved) commit(m.before); else { ui(); tapPill(q) } }
   } else if (tap && !tool && e.type === 'pointerup' && Math.hypot(q.x-tap.x,q.y-tap.y) < 6){ sel = pillAt(tap) || tap.id; ui(); tapPill(q) }
   tap = null;
 }
@@ -530,7 +533,7 @@ function ui(){
   layersUi();
   tools.forEach(b => b.dataset.tool ? b.setAttribute('aria-pressed', b.dataset.tool === tool) : b.hidden = !tool);
   $('edit').inert = !$('panel').hidden; list();
-  $('edit').hidden = !d || hidden || d.type === 'pos'; placeBox(); posUi();
+  $('edit').hidden = !d || hidden || isP(d); if (d && tk) tk = null; placeBox(); posUi();
   if (d){ if (document.activeElement !== $('name') || $('name').dataset.id !== d.id) $('name').value = d.name; $('name').dataset.id = d.id;
     for (const s of $('sws').children) s.setAttribute('aria-pressed', s.dataset.c === d.color);
     $('ec').style.setProperty('--c', d.color); $('cx').value = d.color; $('del').disabled = !!d.lock;
@@ -544,7 +547,7 @@ function ui(){
   if (d){ const t = d.type === 'text'; $('e2').classList.toggle('txt', t); $('name').maxLength = t ? 300 : 40; $('size').hidden = !t; $('pos').hidden = t || d.type === 'arrow'; for (const b of $('size').children) b.setAttribute('aria-pressed', +b.dataset.s === (d.size || 0)) }
   $('mag').setAttribute('aria-pressed', mag);
   $('alb').setAttribute('aria-pressed', alerts);
-  $('undo2').disabled = !past.length; $('redo2').disabled = !future.length; $('clear').disabled = !items.some(d => d.type !== 'pos');
+  $('undo2').disabled = !past.length; $('redo2').disabled = !future.length; $('clear').disabled = items.every(isP);
   $('hide').textContent = hidden ? 'Mostrar' : 'Ocultar'; $('hide').setAttribute('aria-pressed', hidden);
 }
 /* ---------- Apartado de dibujos ---------- */
@@ -552,14 +555,14 @@ function ui(){
 /* Ojito de los dibujos: los junta por tipo, nombre y color, y cada grupo se apaga o se prende */
 const off_ = new Set([].concat(store.get('ocultos', [])).filter(k => typeof k === 'string').slice(0, 500)), saveOff = () => store.set('ocultos', [...off_]);
 if (off_.delete('trade')){ for (const d of items) if (d.type === 'trade') off_.add('trade|'+d.id); saveOff() } // antes todas las operaciones iban juntas
-const groupOf = d => d.type === 'trade' ? 'trade|'+d.id : d.type === 'text' ? 'text' : d.type+'|'+d.color+'|'+(d.name || '').trim().toLowerCase(), shown_ = d => d.type === 'pos' ? isD() : !off_.has(groupOf(d)); // lo abierto en la demo siempre se ve en la demo
+const groupOf = d => d.type === 'trade' ? 'trade|'+d.id : d.type === 'text' ? 'text' : d.type+'|'+d.color+'|'+(d.name || '').trim().toLowerCase(), shown_ = d => isP(d) ? isD() : !off_.has(groupOf(d)); // lo abierto en la demo siempre se ve en la demo
 function tint(c){ // cómo se llama el color y, si es verde o rojo, hacia dónde apunta la zona
   const [r, g, b] = [1,3,5].map(i => parseInt(c.slice(i, i+2), 16)), M = Math.max(r,g,b), m = M-Math.min(r,g,b); if (m < 28) return M > 128 ? 'Blanco' : 'Negro';
   const h = ((M === r ? (g-b)/m : M === g ? 2+(b-r)/m : 4+(r-g)/m)*60+360)%360;
   return h < 20 || h >= 335 ? 'Rojo' : h < 42 ? 'Naranja' : h < 72 ? 'Amarillo' : h < 178 ? 'Verde' : h < 258 ? 'Azul' : h < 300 ? 'Morado' : 'Rosa';
 }
 function groups(){
-  const G = new Map(); for (const d of items){ if (d.type === 'pos') continue; const k = groupOf(d), q = G.get(k); if (q) q.n++; else G.set(k, {k, d, n:1}) }
+  const G = new Map(); for (const d of items){ if (isP(d)) continue; const k = groupOf(d), q = G.get(k); if (q) q.n++; else G.set(k, {k, d, n:1}) }
   for (const q of G.values()){ const t = q.d.type, c = tint(q.d.color); const up = q.d.type === 'trade' && q.d.b.p > q.d.a.p; q.up = up; q.t = t === 'trade' ? (up ? 'Compra' : 'Venta')+' en '+money(q.d.a.p) : t === 'text' ? 'Textos' : (q.d.name || '').trim() || KIND[t]; q.c = t === 'trade' ? (up ? 'Alcista, ' : 'Bajista, ')+(q.d.fin ? q.d.fin.r === 'g' ? 'ganada' : 'perdida' : 'abierta') : t === 'text' ? '' : t === 'zone' && c === 'Verde' ? 'Verde, alcista' : t === 'zone' && c === 'Rojo' ? 'Rojo, bajista' : c }
   const last = q => q.d.type === 'trade' ? 2 : q.d.type === 'text' ? 1 : 0; return [...G.values()].sort((a,b) => last(a)-last(b) || (last(a) === 2 ? b.d.a.t-a.d.a.t : 0) || a.t.localeCompare(b.t, 'es', {numeric:true, sensitivity:'base'}) || b.c.localeCompare(a.c) || b.d.a.t-a.d.a.t);
 }
@@ -584,8 +587,8 @@ function list(){
     b.className = 'pick'; b.style.setProperty('--c', t.color); n.textContent = t.name || KIND[t.type]; v.textContent = KIND[t.type]; b.append(document.createElement('i'), n, v); b.onclick = () => setTool(t.type, t);
     x.textContent = 'Quitar'; x.style.alignSelf = 'center'; x.onclick = () => { if (x.textContent === 'Quitar'){ x.textContent = '¿Seguro?'; return } tpls = tpls.filter(i => i !== t); saveTpls() };
     li.append(b, x); return li }));
-  $('none').hidden = items.some(d => d.type !== 'pos');
-  $('list').replaceChildren(...items.filter(d => d.type !== 'pos').reverse().map(d => {
+  $('none').hidden = !items.every(isP);
+  $('list').replaceChildren(...items.filter(d => !isP(d)).reverse().map(d => {
     const li = document.createElement('li'), b = document.createElement('button'), x = document.createElement('button'), n = document.createElement('b'), v = document.createElement('span'), t = d.name || KIND[d.type];
     b.className = 'pick'; b.dataset.id = d.id; b.style.setProperty('--c', d.color); b.setAttribute('aria-current', d.id === sel);
     n.textContent = t; v.textContent = (shown_(d) ? '' : 'Oculto, ')+(d.lock ? 'Bloqueado, ' : '')+(d.name ? KIND[d.type]+', ' : '')+(d.type === 'trade' ? (d.fin ? (d.fin.r === 'g' ? 'Ganada' : 'Perdida') : d.b.p > d.a.p ? 'Compra' : 'Venta')+' en '+money(d.a.p) : d.b ? money(Math.min(d.a.p,d.b.p))+' a '+money(Math.max(d.a.p,d.b.p)) : money(d.a.p));
@@ -653,16 +656,16 @@ $('name').oninput = e => { const d = items.find(i => i.id === e.target.dataset.i
 $('name').onblur = e => { const d = items.find(i => i.id === e.target.dataset.id); if (!d) return;
   const v = e.target.value.trim(), next = v || (d.type === 'text' ? wasName || 'Texto' : ''); d.name = wasName; e.target.value = next; if (next === wasName) return void (dirty = true); commit(copy(items)); d.name = wasName = next; save() };
 $('name').onkeydown = e => { if (e.key === 'Escape' || e.key === 'Enter' && !$('e2').classList.contains('txt')){ e.preventDefault(); e.target.blur() } };
-function del(){ if (!sel) return; if (items.find(i => i.id === sel)?.type === 'pos') return say('Para quitarla, toca Cerrar operación'); if (items.find(i => i.id === sel)?.lock) return say('Está bloqueado. Desbloquéalo para borrarlo'); commit(copy(items)); items = items.filter(i => i.id !== sel); sel = null; save() }
+function del(){ if (!sel) return; if (items.find(i => i.id === sel) && isP(items.find(i => i.id === sel))) return say('Para quitarla, usa el botón de abajo'); if (items.find(i => i.id === sel)?.lock) return say('Está bloqueado. Desbloquéalo para borrarlo'); commit(copy(items)); items = items.filter(i => i.id !== sel); sel = null; save() }
 $('del').onclick = del;
 $('undo2').onclick = () => step(past, future); $('redo2').onclick = () => step(future, past);
 $('hide').onclick = () => { hidden = !hidden; if (hidden) setTool(''); sel = null; ui() };
-$('clear').onclick = () => { if (items.every(d => d.lock || d.type === 'pos')) return say('Todos los dibujos están bloqueados'); commit(copy(items)); items = items.filter(d => d.lock || d.type === 'pos'); sel = null; save(); say(items.some(d => d.lock) ? 'Dibujos borrados. Los bloqueados siguen ahí' : 'Dibujos borrados. Puedes recuperarlos con Deshacer'); focus = [] };
+$('clear').onclick = () => { if (items.every(d => d.lock || isP(d))) return say('Todos los dibujos están bloqueados'); commit(copy(items)); items = items.filter(d => d.lock || isP(d)); sel = null; save(); say(items.some(d => d.lock) ? 'Dibujos borrados. Los bloqueados siguen ahí' : 'Dibujos borrados. Puedes recuperarlos con Deshacer'); focus = [] };
 $('now').onclick = () => { focus = []; ts.scrollToRealTime(); series.priceScale().applyOptions({autoScale:true}) };
 addEventListener('keydown', e => {
   if (e.target.matches('input,textarea') || document.querySelector('dialog[open]') || !$('diary').hidden) return; const k = e.key.toLowerCase();
   if (e.ctrlKey || e.metaKey){ if (k === 'z'){ e.preventDefault(); e.shiftKey ? step(future,past) : step(past,future) } else if (k === 'y'){ e.preventDefault(); step(future,past) } return }
-  if (k === 'escape'){ accs(false); layers(false); panel(false); lookPanel(false); sel = null; setTool('') } else if (k === 'delete' || k === 'backspace') del();
+  if (k === 'escape'){ tk = null; accs(false); layers(false); panel(false); lookPanel(false); sel = null; setTool('') } else if (k === 'delete' || k === 'backspace') del();
   else if (k === 'z') setTool('zone'); else if (k === 'l') setTool('line'); else if (k === 'h') setTool('hline'); else if (k === 'a') setTool('arrow'); else if (k === 'o') setTool('trade'); else if (k === 'c') setTool('circle'); else if (k === 't'){ e.preventDefault(); setTool('text') } else if (k === 'm') $('mag').click();
 });
 /* ---------- Pasar dibujos entre dispositivos ---------- */
@@ -675,8 +678,9 @@ const okPt = q => q && Number.isFinite(q.t) && Number.isFinite(q.p);
 const cleanMan = o => { const k = o && ['m','l'].find(k => +o[k] > 0 && +o[k] <= 1e9); return k && typeof o.c === 'string' && /^[a-z0-9]{1,16}$/.test(o.c) ? {man:{c:o.c, [k]:+o[k]}} : {} };
 function cleanItem(d){
   if (!d || typeof d.id !== 'string' || !KIND[d.type] || !hex.test(d.color)) return null;
-  if (d.type === 'pos'){ const n = v => Number.isFinite(+v) && +v > 0 ? +v : 0; if (!/^[a-z0-9]{1,30}$/.test(d.id) || !okPt(d.a) || !n(d.a.p) || !n(d.q) || !n(d.l) || !n(d.t)) return null;
-    return {id:d.id, type:'pos', color:d.color, name:'', a:{t:d.a.t,p:d.a.p}, d:d.d === -1 ? -1 : 1, q:n(d.q), l:n(d.l), t:n(d.t), v:n(d.v) || n(d.t), ...(n(d.s) ? {s:n(d.s)} : {}), ...(n(d.g) ? {g:n(d.g)} : {})} }
+  if (isP(d)){ const n = v => Number.isFinite(+v) && +v > 0 ? +v : 0; if (!/^[a-z0-9]{1,30}$/.test(d.id) || !okPt(d.a) || !n(d.a.p) || !n(d.q) || !n(d.l) || !n(d.t)) return null;
+    const o = d.type === 'ord'; if (o && !['bl','sl','bs','ss'].includes(d.k)) return null;
+    return {id:d.id, type:d.type, ...(o ? {k:d.k, ...(n(d.exp) ? {exp:n(d.exp)} : {})} : {}), ...(typeof d.cm === 'string' && d.cm ? {cm:d.cm.slice(0,31)} : {}), color:d.color, name:'', a:{t:d.a.t,p:d.a.p}, d:d.d === -1 ? -1 : 1, q:n(d.q), l:n(d.l), t:n(d.t), v:n(d.v) || n(d.t), ...(n(d.s) ? {s:n(d.s)} : {}), ...(n(d.g) ? {g:n(d.g)} : {})} }
   const base = {id:d.id, type:d.type, color:d.color, name:String(d.name || '').slice(0, d.type === 'text' ? 300 : 40), ...(Number.isInteger(d.pos) && d.pos > 0 && d.pos < 9 ? {pos:d.pos} : {}), ...(d.type === 'text' && [1,2].includes(d.size) ? {size:d.size} : {}), ...(d.type === 'zone' && [1,2,3].includes(d.ext) || d.type === 'trade' && d.ext === 2 ? {ext:d.ext} : {})};
   if (d.id.startsWith('t_')) return base; // plantilla: solo estilo
   if (!okPt(d.a) || !ONE[d.type] && !okPt(d.b)) return null;
@@ -720,7 +724,7 @@ function cleanProp(o){
   return {f:true, id:/^[a-z0-9]{1,16}$/.test(o.id) && !['p','d','n'].includes(o.id) ? o.id : 'f', nombre, tipo:tx(o.tipo, 60), maxt:tx(o.maxt, 60), btc:typeof o.btc === 'boolean' ? o.btc : !/^Lucid/.test(nombre), banco:n(o.banco,50000,0,1e9), lote:n(o.lote,.1,1e-6,1e6), paso:n(o.paso,1,1e-6,1e3), tope:n(o.tope,0,0,1e6), nivel:[0,1,2,3,4].includes(o.nivel) ? o.nivel : 0, auto:o.auto !== false, niveles:PCT.map((d,i) => n(L[i],d,.01,100)),
     meta:n(o.meta,0,0,1e9), dia:n(o.dia,0,0,1e9), esc:n(o.esc,0,0,100), total:n(o.total,2000,.01,1e9), sigue:o.sigue !== false, intra:o.intra === true, lock:n(o.lock,0,0,1e6), cons:n(o.cons,0,0,100), fond:o.fond === true, retiros:n(o.retiros,0,0,1e9), ini:n(o.ini,0,0,1e15), desde:n(o.desde,0,0,1e15)};
 }
-const cleanKind = c => ['f','d','n'].includes(c) ? c : 'p', cleanDemo = o => o && typeof o === 'object' ? {...cleanAcc(o), d:true, desde:Number.isFinite(+o.desde) ? Math.max(0, +o.desde) : 0} : null, cleanCta = c => /^[a-z0-9]{1,16}$/.test(c || '') ? c : 'p'; // en las notas: 'p' es mi dinero, 'd' la demo, 'n' sin cuenta; lo demás es el id de una cuenta de fondeo
+const cleanKind = c => ['f','d','n'].includes(c) ? c : 'p', cleanDemo = o => o && typeof o === 'object' ? {...cleanAcc(o), d:true, desde:Number.isFinite(+o.desde) ? Math.max(0, +o.desde) : 0, spread:o.spread !== undefined && +o.spread >= 0 && +o.spread <= 1e4 ? +o.spread : 6.4, apal:+o.apal >= 1 && +o.apal <= 1e5 ? +o.apal : 2000, ords:(Array.isArray(o.ords) ? o.ords : []).filter(x => x && ['bl','sl','bs','ss'].includes(x.k) && +x.q > 0 && +x.l > 0 && +x.p > 0 && +x.at > 0).slice(-60).map(x => ({id:String(x.id).slice(0,30), k:x.k, d:x.k[0] === 'b' ? 1 : -1, q:+x.q, l:+x.l, p:+x.p, s:+x.s || 0, g:+x.g || 0, t:+x.t || +x.at, at:+x.at, st:['Ejecutada','Cancelada','Expirada'].includes(x.st) ? x.st : 'Cancelada'}))} : null, cleanCta = c => /^[a-z0-9]{1,16}$/.test(c || '') ? c : 'p'; // en las notas: 'p' es mi dinero, 'd' la demo, 'n' sin cuenta; lo demás es el id de una cuenta de fondeo
 function cleanBook(o){
   const seen = new Set(), cuentas = (Array.isArray(o?.cuentas) ? o.cuentas : o?.fondeo ? [{...o.fondeo, id:'f'}] : []).slice(0, 20).map(cleanProp).filter(c => c && !seen.has(c.id) && seen.add(c.id));
   const demo = cleanDemo(o?.demo), usa = cleanKind(o?.usa); return {...cleanAcc(o), usa:usa === 'd' && !demo ? 'p' : usa, demo, cuentas, cual:cuentas.some(c => c.id === o?.cual) ? o.cual : cuentas[0]?.id || ''};
@@ -795,7 +799,6 @@ function newTrade(d){ // tamaño inicial según lo que se ve en pantalla: objeti
   d.a = {t:pt(x, c.y).t, p:d.a.p}; d.b = {t:pt(x+w, c.y).t, p:series.coordinateToPrice(c.y-2*h)}; d.s = series.coordinateToPrice(c.y+h);
 }
 function moveTrade(d, o, k, p){
-  if (d.type === 'pos') return void (draftOf(d)[k] = p.p);
   const e = o.a.p;
   if (k === 'e'){ d.a.t = Math.min(p.t, o.b.t-tf[2]); if ((p.p-o.s)*(p.p-o.b.p) < 0) d.a.p = p.p }
   else if (k === 'w') d.b.t = Math.max(p.t, o.a.t+tf[2]);
@@ -905,7 +908,7 @@ function accs(on){
 $('acb').onclick = () => accs($('accs').hidden);
 $('acs-l').onclick = async e => { const a = e.target.closest('button')?.dataset.a; if (!a) return; accs(false);
   if (a === '+' || a === 'd' && !book.demo){ await tab(true); setup = a === 'd' ? 'd' : true; wiz = {}; return setView('r') }
-  if (a === myId()) return; flip = ''; month = null; if (items.find(i => i.id === sel)?.type === 'pos') sel = null; setBook(['p','d','n'].includes(a) ? {usa:a} : {usa:'f', cual:a}); ui(); say(a === 'n' ? 'Sin cuenta: nada se registra en estadísticas' : 'Ahora registras en '+(a === 'p' ? 'tu cuenta real' : a === 'd' ? 'tu cuenta demo' : acc.nombre)) };
+  if (a === myId()) return; flip = ''; month = null; if (isP(items.find(i => i.id === sel))) sel = null; setBook(['p','d','n'].includes(a) ? {usa:a} : {usa:'f', cual:a}); ui(); say(a === 'n' ? 'Sin cuenta: nada se registra en estadísticas' : 'Ahora registras en '+(a === 'p' ? 'tu cuenta real' : a === 'd' ? 'tu cuenta demo' : acc.nombre)) };
 addEventListener('pointerdown', e => { if (!$('accs').hidden && !e.target.closest('#accs,#acb')) accs(false) }, true);
 addEventListener('resize', () => accs(false));
 function demoForm(){ // con cuánto empieza la demo y sus reglas
@@ -932,14 +935,15 @@ $('vf').onclick = e => { const b = e.target.closest('button'), d = b?.dataset; i
   if ('dll' in d){ wiz.dll = !wiz.dll; b.setAttribute('aria-pressed', wiz.dll); return }
   if ('x' in d){ partShow(); $('vf').innerHTML = ''; return draw() }
   if ('demo' in d){ const v = k => num($('dm-'+k).value), banco = v('banco'); if (!(banco >= 1)) return say('Escribe con cuánto quieres empezar'); if (!(v('meta') > 0 && v('dia') > 0 && v('total') > 0 && v('dia') <= 100 && v('total') <= 100)) return say('Las reglas van de 0.1 a 100 %');
-    const now = Date.now(); setup = false; flip = ''; month = null; setBook({usa:'d', demo:{banco, lote:book.lote, paso:book.paso, auto:false, niveles:TIERS.find(t => banco < t[0])[1], meta:v('meta'), dia:v('dia'), total:v('total'), nivel:0, desde:now}}); $('vf').innerHTML = ''; ui(); $('diary').scrollTop = 0; draw(); return say('Cuenta demo lista. En el gráfico ya tienes Vender y Comprar') }
+    const now = Date.now(); setup = false; flip = ''; month = null; setBook({usa:'d', demo:{banco, lote:book.lote, paso:book.paso, auto:false, niveles:TIERS.find(t => banco < t[0])[1], meta:v('meta'), dia:v('dia'), total:v('total'), nivel:0, desde:now}}); $('vf').innerHTML = ''; ui(); $('diary').scrollTop = 0; draw(); return say('Cuenta demo lista. En el gráfico ya tienes SELL y BUY') }
   const W = wizPlan(), base = W ? wiz.emp+' '+wiz.size : 'Fondeo'; let nombre = base, i = 2; while (book.cuentas.some(c => c.nombre === nombre)) nombre = base+' '+i++;
   if (book.cuentas.length >= 20) return say('Ya tienes 20 cuentas. Quita una para agregar otra');
   const id = 'c'+Date.now().toString(36), c = W ? {tipo:W.p.n+', '+W.p.d.split(',')[0].toLowerCase(), banco:W.t[0], meta:W.t[1], total:W.t[2], dia:wiz.dll ? W.t[3] : 0, cons:W.t[4], tope:W.t[5], maxt:W.t[6], btc:W.f.btc, lock:W.f.lock, fond:!!W.p.fond, intra:!!W.p.intra, esc:W.p.esc || 0} : {tipo:'Mis reglas', banco:50000, meta:3000, total:2000, btc:true};
   flip = ''; wiz = {}; setup = false; setBook({usa:'f', cual:id, cuentas:[...book.cuentas, {...c, id, nombre, ini:Date.now()}]}); setView('r'); say('Cuenta agregada') };
 $('r-new').onclick = e => { const b = e.currentTarget;
-  if (isD()){ if (items.some(d => d.type === 'pos')) return say('Primero cierra tus operaciones abiertas en el gráfico'); if (!b.dataset.si){ b.dataset.si = 1; b.textContent = 'Sí, empezar de cero con '+usd(acc.banco); return say('Tus notas se quedan en el diario') } month = null; flip = ''; setAcc({desde:Date.now(), nivel:0}); $('diary').scrollTop = 0; draw(); return say('Demo reiniciada') }
+  if (isD()){ if (items.some(isP)) return say('Primero cierra tus operaciones y órdenes en Trading'); if (!b.dataset.si){ b.dataset.si = 1; b.textContent = 'Sí, empezar de cero con '+usd(acc.banco); return say('Tus notas se quedan en el diario') } month = null; flip = ''; setAcc({desde:Date.now(), nivel:0, ords:[]}); $('diary').scrollTop = 0; draw(); return say('Demo reiniciada') }
   if (!b.dataset.si){ b.dataset.si = 1; b.textContent = 'Sí, quitar '+acc.nombre; return say('Tus notas se quedan en el diario') } const id = acc.id; setBook({cuentas:book.cuentas.filter(c => c.id !== id)}); $('diary').scrollTop = 0; draw() };
+for (const [id, k, lo, hi] of [['r-spread','spread',0,1e4],['r-apal','apal',1,1e5]]){ const i = $(id); i.onfocus = () => i.select(); i.onkeydown = e => { if (e.key === 'Enter') i.blur() }; i.onchange = () => { const v = num(i.value); if (isD() && /\d/.test(i.value) && v >= lo && v <= hi) setAcc({[k]:v}); else say('Escribe un número válido'); drawRisk() } }
 $('r-sigue').onclick = () => { setAcc({sigue:!acc.sigue}); draw() };
 function drawStats(){
   partShow(); rate(); const {usd, signed, mx} = cash();
@@ -1043,6 +1047,7 @@ function drawRisk(){
   const nb = F && !acc.btc, gq = F && !!goal(0); $('r-nt').textContent = gq ? '¿En cuánto tiempo quieres pasarla?' : 'Nivel de riesgo'; $('r-ntt').hidden = !gq; $('r-new').textContent = isD() ? 'Reiniciar demo' : 'Quitar esta cuenta'; delete $('r-new').dataset.si;
   for (const e of $('vr').querySelectorAll('.pf')) e.hidden = !F || e.classList.contains('fo') && !acc.fond; for (const e of $('vr').querySelectorAll('.bt')) e.hidden = nb || e.classList.contains('pf') && !F; $('r-nb').hidden = !nb; $('r-new').hidden = !F && !isD(); for (const e of $('vr').querySelectorAll('.u')) e.textContent = F ? '$' : '%';
   if (F){ $('r-cons').value = acc.cons; $('r-tope').value = acc.tope; $('r-ret').value = money(acc.retiros); $('r-nombre').value = acc.nombre; $('r-max').textContent = acc.maxt ? 'Tu cuenta permite '+acc.maxt+(acc.btc ? '. Bitcoin tiene su propio tope' : '') : 'Pon 0 si no quieres límite'; $('r-sigue').setAttribute('aria-pressed', acc.sigue) }
+  for (const e of $('vr').querySelectorAll('.dmo')) e.hidden = !isD(); if (isD()){ $('r-spread').value = money(acc.spread); $('r-apal').value = acc.apal }
   const tx = (id, p, f) => $(id).textContent = F ? f : p; tx('r-bt','Banco inicial','Tamaño de la cuenta'); tx('r-at','Ajustar a mi banco','Niveles sugeridos'); tx('r-metat','Sobre tu banco inicial','Lo que debes ganar para pasar'); tx('r-diat','Sobre lo que tenías al empezar el día','Pon 0 si tu cuenta no la tiene'); tx('r-totalt','Lo más que puede bajar tu cuenta','Si la rebasas, pierdes la cuenta');
   tx('r-lt','BTC por lote','BTC por contrato'); tx('r-ltt','En tu MetaTrader, 1 lote es 1 BTC','El Micro Bitcoin (MBT) es de 0.1'); tx('r-pt','Lote mínimo','Contrato mínimo'); tx('r-ptt','El lotaje sube de este tanto en este tanto','Los futuros van de 1 en 1');
   const now = bank(); $('r-now').textContent = 'Hoy tienes '+(now < 0 ? '−' : '')+usd(now)+(F ? '. Te quedan '+usd(B)+' antes de perder la cuenta' : ' con los resultados de tu diario');
@@ -1273,7 +1278,7 @@ $('file').onchange = async e => {
   try {
     const j = JSON.parse(await f.text()); if (j.app !== 'btc-diario' || !Array.isArray(j.notas)) throw 0;
     const got = j.notas.map(n => { if (typeof n.id !== 'string' || !Number.isFinite(n.at)) throw 0; const blob = d => { if (!d) return null; const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(d); if (!m) throw 0; return new Blob([Uint8Array.from(atob(m[1]), c => c.charCodeAt(0))], {type:'image/jpeg'}) }, img = blob(n.img);
-      return {id:n.id, at:n.at, mod:+n.mod || n.at, tf:String(n.tf), price:+n.price || 0, text:String(n.text || ''), img, pic:!!img, pie:String(n.pie || ''), mas:cleanMas((Array.isArray(n.mas) ? n.mas : []).map(m => ({...m, img:blob(m?.img)}))), fuera:cleanOut(n.fuera), cita:cleanId(n.cita), res:cleanRes(n.res), cta:cleanCta(n.cta), monto:cleanUsd(n.monto), riesgo:cleanUsd(n.riesgo)} });
+      return {id:n.id, at:n.at, mod:+n.mod || n.at, tf:String(n.tf), price:+n.price || 0, text:String(n.text || ''), img, pic:!!img, pie:String(n.pie || ''), mas:cleanMas((Array.isArray(n.mas) ? n.mas : []).map(m => ({...m, img:blob(m?.img)}))), fuera:cleanOut(n.fuera), cita:cleanId(n.cita), res:cleanRes(n.res), cta:cleanCta(n.cta), monto:cleanUsd(n.monto), riesgo:cleanUsd(n.riesgo), tr:cleanTr(n.tr)} });
     // si una nota está en los dos lados, queda la editada más tarde
     const add = got.filter(n => { const o = notes.find(i => i.id === n.id); if (o?.del) n.mod = Date.now(); return !o || o.del || n.mod > o.mod });
     await write(s => add.forEach(n => s.put(n)));
@@ -1327,7 +1332,7 @@ async function syncNow(){
       if (me !== cloud || j.id !== id || !Number.isFinite(j.at) || !Number.isFinite(j.mod)) return;
       const n = byId.get(id), jm = {mas:cleanMas(j.mas), fuera:cleanOut(j.fuera)};
       if (!n || j.mod > n.mod){
-        const v = {...jm, pie:String(j.pie || ''), cita:cleanId(j.cita), id, at:j.at, mod:j.mod, tf:String(j.tf), price:+j.price || 0, text:String(j.text || ''), pic:!!j.pic, res:cleanRes(j.res), cta:cleanCta(j.cta), monto:cleanUsd(j.monto), riesgo:cleanUsd(j.riesgo), del:!!j.del, img:j.del || jm.fuera.includes('0') ? null : n?.img || null};
+        const v = {...jm, pie:String(j.pie || ''), cita:cleanId(j.cita), id, at:j.at, mod:j.mod, tf:String(j.tf), price:+j.price || 0, text:String(j.text || ''), pic:!!j.pic, res:cleanRes(j.res), cta:cleanCta(j.cta), monto:cleanUsd(j.monto), riesgo:cleanUsd(j.riesgo), tr:cleanTr(j.tr) || n?.tr || null, del:!!j.del, img:j.del || jm.fuera.includes('0') ? null : n?.img || null};
         if (!v.del && n && !n.del && joinPics(v, n)) v.mod = Date.now();
         await write(s => s.put(v)); if (n) Object.assign(n, v); else { notes.push(v); byId.set(id, v) } changed = true;
       } else if (!n.del && !j.del && n.mod > j.mod){ n.mas ||= []; n.fuera ||= []; if (joinPics(n, jm)){ n.mod = Date.now(); await write(s => s.put(n)); changed = true } }
@@ -1344,7 +1349,7 @@ async function syncNow(){
       if (!n.del && n.img && !files[i]) await putFile(files, i, n.img);
       if (!n.del) for (const x of [...(n.mas || [])]) if (x.img && !files[picPath(n, x.k)]){ await putFile(files, picPath(n, x.k), x.img); if (me !== cloud) return }
       if (m > (cloud.up[n.id] || 0) || !files[p]){
-        await putFile(files, p, asJson({id:n.id, at:n.at, mod:m, tf:n.tf, price:n.price, text:n.text, pic:!!(n.pic || n.img), pie:n.pie || '', mas:(n.mas || []).map(({img, ...x}) => x), fuera:n.fuera || [], cita:n.cita || '', res:cleanRes(n.res), cta:cleanCta(n.cta), monto:cleanUsd(n.monto), riesgo:cleanUsd(n.riesgo), del:!!n.del}));
+        await putFile(files, p, asJson({id:n.id, at:n.at, mod:m, tf:n.tf, price:n.price, text:n.text, pic:!!(n.pic || n.img), pie:n.pie || '', mas:(n.mas || []).map(({img, ...x}) => x), fuera:n.fuera || [], cita:n.cita || '', res:cleanRes(n.res), cta:cleanCta(n.cta), monto:cleanUsd(n.monto), riesgo:cleanUsd(n.riesgo), ...(n.tr ? {tr:n.tr} : {}), del:!!n.del}));
         if (me !== cloud) return; cloud.sha[p] = files[p]; cloud.up[n.id] = m; saveCloud();
       }
       for (const f of new Set([...(n.del ? ['0'] : []), ...(n.fuera || [])].map(k => k === '0' && n.img ? '' : picPath(n, k)))) if (files[f]){ await gh(at('contents/'+f), {method:'DELETE', body:{message:'Borrar', sha:files[f]}}); delete files[f] }
@@ -1445,104 +1450,218 @@ addEventListener('beforeinstallprompt', e => { e.preventDefault(); ask = e; $('i
 $('inst').onclick = async () => { const e = ask; ask = null; $('inst').hidden = true; if (e){ e.prompt(); await e.userChoice } };
 addEventListener('appinstalled', () => { $('inst').hidden = true; say('App instalada. Búscala como BTC en tu teléfono') });
 
-/* ---------- Operar en la demo: Vender y Comprar, stop loss, take profit y cierre automático ---------- */
-// Una operación abierta: d 1 compra o -1 venta, q en BTC, l BTC por lote, s stop loss, g take profit, t cuándo se abrió, v desde cuándo valen sus niveles
-const openPos = () => items.filter(d => d.type === 'pos'), pnl = (d, p) => (p-d.a.p)*d.d*d.q, now_ = () => bars[bars.length-1]?.close || 0, side = d => d.d > 0 ? 'Compra' : 'Venta', money2 = v => Math.round(v*100)/100;
-let barOn = store.get('operar', true) !== false, lotes = +store.get('lotes', 0) || 0, okAt = 0, scanning = false; const closingPos = new Set();
-function lot(v){ const st = acc.paso; lotes = Math.min(100, Math.max(st, Math.round((v || st)/st)*st)); lotes = Math.round(lotes*1e6)/1e6; $('ob-l').value = lotes.toFixed(Math.max(2, (String(st).split('.')[1] || '').length)); store.set('lotes', lotes) }
-function barDemo(){ const on = isD(); $('obt').hidden = !on; $('obt').setAttribute('aria-pressed', barOn); $('obt').title = barOn ? 'Ocultar Vender y Comprar' : 'Mostrar Vender y Comprar'; $('obt').setAttribute('aria-label', $('obt').title); document.body.classList.toggle('bar', on && barOn); if (on && document.activeElement !== $('ob-l')) lot(lotes); dirty = true }
+/* ---------- Operar en la demo: precios, órdenes, stop loss, take profit y cierre automático ---------- */
+// pos: operación abierta. ord: orden pendiente (k: bl, sl, bs, ss). d 1 compra o -1 venta, q en BTC, l BTC por lote, s stop loss, g take profit, t cuándo se abrió, v desde cuándo valen sus niveles
+const openPos = () => items.filter(d => d.type === 'pos'), now_ = () => bars[bars.length-1]?.close || 0, side = d => d.d > 0 ? 'Compra' : 'Venta', money2 = v => Math.round(v*100)/100;
+const BUY = '#4c8dff', SELL = '#e8605a', CSL = '#e08a3c', CTP = '#4fae5a', KO = {mkt:'Mercado', bl:'Buy Limit', sl:'Sell Limit', bs:'Buy Stop', ss:'Sell Stop'};
+// el gráfico es el precio de venta (bid); se compra más caro por el spread
+const sp = () => book.demo ? book.demo.spread : 0, buyAt = () => now_()+sp(), out = (d, p = now_()) => d.d < 0 ? p+sp() : p, gain = (d, x) => (x-d.a.p)*d.d*d.q, pnl = (d, p) => gain(d, out(d, p));
+const mName = d => (d.type === 'ord' ? KO[d.k] : d.d > 0 ? 'Buy' : 'Sell').toUpperCase(), nl = d => (Math.round(d.q/d.l*1e6)/1e6).toFixed(2), sgn = v => (v < 0 ? '−' : '+')+money(Math.abs(v)), points = (a, b) => Math.round(Math.abs(a-b)*100);
+const margin = d => d.q*d.a.p/(book.demo?.apal || 1);
+function wallet(){ const L = openPos(), p = now_(), bal = book.demo ? total('d') : 0, fl = L.reduce((s,d) => s+pnl(d, p), 0), mg = L.reduce((s,d) => s+margin(d), 0); return {bal, fl, eq:bal+fl, mg, free:bal+fl-mg, n:L.length} }
+let barOn = store.get('operar', true) !== false, lotes = +store.get('lotes', 0) || 0, okAt = 0, scanning = false, lastBid = 0; const closingPos = new Set(), axis = [];
+const fixL = v => v.toFixed(Math.max(2, (String(acc.paso).split('.')[1] || '').length));
+function lot(v){ const st = acc.paso; lotes = Math.min(100, Math.max(st, Math.round((v || st)/st)*st)); lotes = Math.round(lotes*1e6)/1e6; $('ob-l').value = fixL(lotes); store.set('lotes', lotes); dirty = true; if (tk) sheetUi() }
+function barDemo(){ const on = isD(); $('obt').hidden = $('tkb').hidden = $('mtb').hidden = !on; if (!on){ tk = null; desk(false) } $('obt').setAttribute('aria-pressed', barOn); $('obt').title = barOn ? 'Ocultar SELL y BUY' : 'Mostrar SELL y BUY'; $('obt').setAttribute('aria-label', $('obt').title); document.body.classList.toggle('bar', on && barOn); if (on && document.activeElement !== $('ob-l')) lot(lotes); dirty = true; sheetUi() }
 $('obt').onclick = () => { barOn = !barOn; store.set('operar', barOn); barDemo() };
 $('ob-m').onclick = () => lot(lotes-acc.paso); $('ob-p').onclick = () => lot(lotes+acc.paso);
 $('ob-l').onchange = e => lot(num(e.target.value)); $('ob-l').onfocus = e => e.target.select(); $('ob-l').onkeydown = e => { if (e.key === 'Enter') e.target.blur() };
-const isLive = () => $('st').className === 'ok' && Date.now()-lastMsg < 15000;
+const isLive = () => $('st').className === 'ok' && Date.now()-lastMsg < 15000, newId = t => t.toString(36)+Math.random().toString(36).slice(2,6).padEnd(4,'0');
 let lastOpen = 0;
-async function trade(dir){
-  if ($('ob-l') === document.activeElement){ lot(num($('ob-l').value)); $('ob-l').blur() }
-  if (Date.now()-lastOpen < 700) return; lastOpen = Date.now(); await ready; if (!base) return say('Este navegador no permite guardar operaciones');
-  if (!isLive()) return say('Espera a que el precio esté en vivo'); if (!isD()) return; if (!(bank() > 0)) return say('Tu demo se quedó sin saldo. Reiníciala en Day trading, Riesgo'); if (openPos().length >= 20) return say('Ya tienes 20 operaciones abiertas');
-  const p = now_(), t = Date.now(), d = {id:t.toString(36)+Math.random().toString(36).slice(2,6).padEnd(4,'0'), type:'pos', color:dir > 0 ? COLORS[0] : COLORS[1], name:'', a:{t:bars[bars.length-1].t, p}, d:dir, q:Math.round(lotes*acc.lote*1e8)/1e8, l:acc.lote, t, v:t};
-  if (tool) setTool(''); sel = null; hidden = false; items.push(d); save(); const S = stats();
-  say(leftToday(S) <= .005 ? side(d)+' abierta, pero ya llegaste a tu pérdida máxima de hoy' : side(d)+' abierta en '+money(p)+'. Tócala para poner stop loss y take profit');
+async function canOpen(q, p){
+  if (Date.now()-lastOpen < 700) return false; lastOpen = Date.now(); await ready; if (!base) return void say('Este navegador no permite guardar operaciones');
+  if (!isLive()) return void say('Espera a que el precio esté en vivo'); if (!isD()) return false; if (!(bank() > 0)) return void say('Tu demo se quedó sin saldo. Reiníciala en Day trading, Riesgo');
+  if (items.filter(isP).length >= 40) return void say('Ya tienes 40 operaciones y órdenes'); if (q*p/book.demo.apal > wallet().free) return void say('No hay margen libre suficiente. Baja los lotes'); return true;
 }
-$('ob-s').onclick = () => trade(-1); $('ob-b').onclick = () => trade(1);
-function chips(d){ d = eff(d); // SL y TP se arrastran; si todavía no existen, esperan junto a la entrada
-  const P = plot(), y = series.priceToCoordinate(d.a.p); return ['s','g'].map(k => ({k, x:P.w-(d[k] ? 34 : k === 's' ? 34 : 88), y:d[k] ? series.priceToCoordinate(d[k]) : y+(y > P.h-60 ? -32 : 32)}));
+function market(dir, x = {}){
+  const p = money2(dir > 0 ? buyAt() : now_()), t = Date.now(), d = {id:newId(t), type:'pos', color:dir > 0 ? BUY : SELL, name:'', a:{t:bars[bars.length-1].t, p}, d:dir, q:Math.round(lotes*acc.lote*1e8)/1e8, l:acc.lote, t, v:t, ...(x.s ? {s:x.s} : {}), ...(x.g ? {g:x.g} : {}), ...(x.cm ? {cm:x.cm} : {})};
+  const e = bad(d, 's', d.s) || bad(d, 'g', d.g); if (e) return void say(e);
+  if (tool) setTool(''); sel = null; tk = null; hidden = false; items.push(d); save();
+  say(leftToday(stats()) <= .005 ? mName(d)+' abierta, pero ya llegaste a tu pérdida máxima de hoy' : `Hecho. ${mName(d)} ${nl(d)} en ${money(p)}`+(d.s || d.g ? '' : '. Toca su línea para poner SL y TP'));
 }
+async function trade(dir, x){ if ($('ob-l') === document.activeElement){ lot(num($('ob-l').value)); $('ob-l').blur() } if (await canOpen(lotes*acc.lote, now_())) market(dir, x) }
+const quick = dir => trade(dir, tk?.k === 'mkt' ? {...tk, ...mirror(dir)} : undefined); // con la orden a mercado abierta, lleva su SL y TP
+$('ob-s').onclick = () => quick(-1); $('ob-b').onclick = () => quick(1);
+
+/* Líneas en el gráfico: entrada, SL y TP, con su círculo para arrastrar y su precio en la escala */
+function circles(d){ d = eff(d); const x = plot().w*.7; return [...(d.type === 'ord' ? [{k:'p', p:d.a.p}] : []), ...['s','g'].filter(k => d[k]).map(k => ({k, p:d[k]}))].map(h => ({...h, x, y:series.priceToCoordinate(h.p)})) }
 function paintPos(d, P){
-  d = eff(d); const tag = (t, y, c, f) => { const n = pills.filter(q => q.p && Math.abs(q.y-y) < 22).reduce((m,q) => Math.max(m, q.x+q.w+5), 4); g.font = '600 13px Inter,system-ui,sans-serif'; pill(t, n+(g.measureText(t).width+14)/2, y, c, f, P, d.id); pills[pills.length-1].p = 1 }; // si hay otra en el mismo precio, se pone al lado
-  const on = d.id === sel, line = (p, c, w, dash) => { const y = series.priceToCoordinate(p); if (y === null) return null; g.strokeStyle = c; g.lineWidth = w; g.setLineDash(dash); g.beginPath(); g.moveTo(0,y); g.lineTo(P.w,y); g.stroke(); g.setLineDash([]); return y };
-  const G = '#2fb59a', R = '#f0574b', fg = c => c === G ? '#06231d' : '#2b0704', v = pnl(d, now_());
-  for (const [k, c, n] of [['s',R,'SL'],['g',G,'TP']]) if (d[k]){ const y = line(d[k], c, on ? 2 : 1.5, [6,4]); if (y !== null) tag(n+' '+money(d[k])+', '+signed(money2(pnl(d, d[k]))), y, c, fg(c)) }
-  const c = d.d > 0 ? G : R, y = line(d.a.p, c, on ? 2.5 : 1.5, []); if (y === null) return; const t = side(d)+' '+lots(d.q, d.l, false).replace(/ lotes?$/, ''); tag(t, y, c, fg(c)); tag(signed(money2(v)), y, ink(), look.bg);
-  if (on) for (const h of chips(d)){ const c = h.k === 's' ? R : G; g.beginPath(); g.roundRect(h.x-23, h.y-15, 46, 30, 8); g.fillStyle = d[h.k] ? c : look.bg; g.fill(); g.strokeStyle = c; g.lineWidth = 2; g.stroke(); g.fillStyle = d[h.k] ? fg(c) : c; g.font = '700 14px Inter,system-ui,sans-serif'; g.textAlign = 'center'; g.fillText(h.k === 's' ? 'SL' : 'TP', h.x, h.y+5); g.textAlign = 'left' }
+  d = eff(d); const on = d.id === sel || d.id === '_t', c = d.d > 0 ? BUY : SELL;
+  const row = (p, col, t, w, dash) => { const y = series.priceToCoordinate(p); if (y === null) return; g.strokeStyle = col; g.lineWidth = w; g.setLineDash(dash); g.beginPath(); g.moveTo(0,y); g.lineTo(P.w,y); g.stroke(); g.setLineDash([]); axis.push({y, p, c:col});
+    g.font = '600 13px Inter,system-ui,sans-serif'; const W = g.measureText(t).width, ty = y < 24 ? y+17 : y-6, x = pills.filter(q => q.p && Math.abs(q.y-ty) < 16).reduce((m,q) => Math.max(m, q.x+q.w+12), 8);
+    g.lineJoin = 'round'; g.lineWidth = 4; g.strokeStyle = look.bg; g.strokeText(t, x, ty); g.fillStyle = col; g.fillText(t, x, ty); pills.push({id:d.id, x, y:ty, w:W, p:1}) };
+  const lv = (k, col, n) => d[k] && row(d[k], col, `${n}, ${sgn(money2(gain(d, d[k])))} USD, ${points(d[k], d.a.p).toLocaleString('es-MX')} puntos`, on ? 2 : 1.2, on ? [] : [6,4]);
+  lv('s', CSL, 'SL'); lv('g', CTP, 'TP');
+  if (d.id !== '_t' || d.type === 'ord') row(d.a.p, c, `${mName(d)} ${nl(d)}`+(d.type === 'pos' ? `, ${sgn(money2(pnl(d)))} USD` : ''), on ? 2 : 1.2, []);
+  if (on) for (const h of circles(d)){ g.beginPath(); g.arc(h.x, h.y, 8, 0, 7); g.fillStyle = look.bg; g.fill(); g.lineWidth = 3.5; g.strokeStyle = h.k === 's' ? CSL : h.k === 'g' ? CTP : c; g.stroke() }
 }
-let pend = null; // stop y objetivo propuestos: no valen hasta tocar Confirmar
-const eff = d => pend?.id === d.id ? {...d, s:pend.s, g:pend.g} : d, draftOf = d => pend = pend?.id === d.id ? pend : {id:d.id, s:d.s || 0, g:d.g || 0};
-function bad(d, k, v){ // el stop va del lado contrario a la ganancia, contado desde el precio actual
-  const p = now_(); return v && !((k === 's' ? p-v : v-p)*d.d > 0) ? `El ${k === 's' ? 'stop loss' : 'take profit'} de una ${side(d).toLowerCase()} va ${(k === 's') === (d.d > 0) ? 'debajo' : 'arriba'} del precio actual, ${money(p)}` : '' }
-function setLevel(d, k, v, old){ v = money2(v || 0); const e = bad(d, k, v); draftOf(d)[k] = e ? old ?? (d[k] || 0) : v; if (pend.s === (d.s || 0) && pend.g === (d.g || 0)) pend = null; ui(); if (e) say(e) }
-$('pe-ok').onclick = () => {
-  const d = items.find(i => i.id === pend?.id); if (!d) return ui(); if (!isLive()) return say('Espera a que el precio esté en vivo'); const e = bad(d, 's', pend.s) || bad(d, 'g', pend.g); if (e) return say(e);
-  for (const k of ['s','g']) if (pend[k]) d[k] = pend[k]; else delete d[k]; d.v = Date.now(); pend = null; save(); say('Listo. '+(d.s ? 'Stop loss en '+money(d.s) : 'Sin stop loss')+(d.g ? ', take profit en '+money(d.g) : ', sin take profit'));
-};
-$('pe-no').onclick = () => { pend = null; document.activeElement?.blur(); ui() };
-function dropLevel(m){
-  const d = items.find(i => i.id === m.d0.id), k = m.h?.k; if (!d || !k) return ui(); const old = m.d0[k] || 0;
-  if (m.moved) return setLevel(d, k, draftOf(d)[k], old); if (old) return ui();
-  // un toque en SL o TP lo propone según tu nivel de riesgo, con el objetivo al doble
-  const n = acc.nivel === 3 ? 0 : acc.nivel, base = Math.min(cap()*pctOf(n)/100/d.q, d.a.p*.5), s = eff(d).s, far = k === 's' ? base : 2*(s && (d.a.p-s)*d.d > 0 ? Math.abs(d.a.p-s) : base), way = (k === 's' ? -1 : 1)*d.d, p = now_();
-  let v = d.a.p+way*far; if (!((v-p)*way > 0)) v = p+way*far; setLevel(d, k, v);
+function paintAxis(W, P){ g.font = '600 12px Inter,system-ui,sans-serif'; for (const a of axis){ if (a.y < 0 || a.y > P.h) continue; const x = P.w+2, w = W-P.w-4; g.fillStyle = look.bg; g.fillRect(x, a.y-10, w, 20); g.strokeStyle = a.c; g.lineWidth = 1.5; g.strokeRect(x, a.y-10, w, 20); g.fillStyle = a.c; g.fillText(money(a.p), x+5, a.y+4.5, w-8) } }
+
+/* Hoja de abajo: orden nueva (tk) o cambios a una operación u orden (pend). Nada vale hasta confirmar */
+let pend = null, tk = null, tkEx = false, unit = ['p','k','u'].includes(store.get('unidad')) ? store.get('unidad') : 'p';
+const eff = d => pend?.id === d.id ? {...d, a:{...d.a, p:pend.p}, s:pend.s, g:pend.g} : d, draftOf = d => pend = pend?.id === d.id ? pend : {id:d.id, p:d.a.p, s:d.s || 0, g:d.g || 0};
+const picked = () => tk ? null : items.find(i => i.id === sel && isP(i)), tkNow = () => tk ? tkItem() : picked() && eff(picked());
+function tkItem(){ const m = tk.k === 'mkt', b = now_(), dir = m ? tk.s ? tk.s < b ? 1 : -1 : tk.g ? tk.g > b ? 1 : -1 : 1 : tk.k[0] === 'b' ? 1 : -1; return {id:'_t', type:m ? 'pos' : 'ord', k:tk.k, name:'', color:BUY, d:dir, q:lotes*acc.lote, l:acc.lote, a:{t:0, p:m ? dir > 0 ? buyAt() : b : tk.p}, s:tk.s, g:tk.g} }
+function bad(d, k, v){ if (!v) return ''; const b = now_(), a = buyAt();
+  if (k === 'p') return {bl:v < a, sl:v > b, bs:v > a, ss:v < b}[d.k] ? '' : `El precio de un ${KO[d.k]} va ${d.k === 'bl' || d.k === 'ss' ? 'debajo' : 'arriba'} del precio actual`;
+  const o = d.type === 'ord', ref = o ? d.a.p : out(d); return (k === 's' ? ref-v : v-ref)*d.d > 0 ? '' : `El ${k === 's' ? 'stop loss' : 'take profit'} de una ${side(d).toLowerCase()} va ${(k === 's') === (d.d > 0) ? 'debajo' : 'arriba'} del precio ${o ? 'de la orden' : 'actual'}, ${money(ref)}` }
+const badAll = d => (d.type === 'ord' ? bad(d, 'p', d.a.p) : '') || bad(d, 's', d.s) || bad(d, 'g', d.g);
+function span(){ const h = plot().h, a = series.coordinateToPrice(0), b = series.coordinateToPrice(h); return Math.max(a !== null && b !== null ? Math.abs(a-b) : 0, now_()*.004) }
+function usual(d, k){ const ref = d.type === 'ord' ? d.a.p : out(d), way = (k === 's' ? -1 : 1)*d.d; return money2(ref+way*span()*(k === 's' ? .12 : .24)) }
+function openTk(k = 'mkt', ex = false){ sel = null; pend = null; tk = {k:'mkt', p:0, s:0, g:0, exp:'0', cm:''}; tkEx = ex; $('tk-x').value = '0'; $('tk-cm').value = ''; hidden = false; if (k !== 'mkt') kind(k); ui() }
+function kind(k){ const s = tk.s, G = tk.g; tk.k = k; tk.s = tk.g = 0; if (k !== 'mkt') tk.p = money2(now_()+(k === 'sl' || k === 'bs' ? 1 : -1)*span()*.14+(k[0] === 'b' ? sp() : 0)); if (s) tk.s = usual(tkItem(), 's'); if (G) tk.g = usual(tkItem(), 'g'); dirty = true; sheetUi(); [...$('tk-k').children].find(b => b.dataset.k === k)?.scrollIntoView({inline:'center', block:'nearest'}) }
+function setLevel(d, k, v, old){ // cambia un nivel de la orden nueva o propone el cambio; si no se puede, regresa al anterior
+  v = Math.max(0, money2(v || 0)); let e = '';
+  if (tk){ if (k === 'p' && v && bad(tkItem(), 'p', v)) tk.k = tk.k[0]+(tk.k[1] === 'l' ? 's' : 'l'); if (k !== 'p' || v) tk[k] = v; if (k !== 'p' && tk.k !== 'mkt' && (e = bad(tkItem(), k, v))) tk[k] = old ?? 0 }
+  else { const E = eff(d); e = bad(E, k, v) || (k === 'p' && !v ? 'Escribe un precio' : ''); draftOf(d)[k] = e ? old ?? (k === 'p' ? d.a.p : d[k] || 0) : v; if (pend.p === d.a.p && pend.s === (d.s || 0) && pend.g === (d.g || 0)) pend = null }
+  ui(); if (e) say(e);
 }
-function posUi(){
-  if (pend && pend.id !== sel){ const there = items.some(i => i.id === pend.id); pend = null; dirty = true; if (there) say('No confirmaste el cambio, así que se quedó como estaba') }
-  const o = items.find(i => i.id === sel && i.type === 'pos'), was = $('pe').hidden; $('pe').hidden = !o || hidden || !isD(); if ($('pe').hidden) return; if (was) $('msg').hidden = true; const d = eff(o), v = money2(pnl(d, now_())), ed = !!pend || ['s','g'].some(k => document.activeElement === $('pe-'+k) && $('pe-'+k).dataset.dirty); $('pe-x').hidden = ed; $('pe-cf').hidden = !ed;
-  $('pe-t').textContent = side(d)+' '+lots(d.q, d.l, false); $('pe-e').textContent = 'Entrada '+money(d.a.p); $('pe-v').textContent = signed(v); $('pe-v').className = cls(v);
-  for (const k of ['s','g']){ const i = $('pe-'+k); if (document.activeElement !== i || i.dataset.id !== d.id) i.value = d[k] ? money(d[k]) : ''; i.dataset.id = d.id; $('pe-'+k+'d').textContent = d[k] ? signed(money2(pnl(d, d[k]))) : 'Sin poner' }
+const dragLevel = (m, v) => { if (m.d0.id === '_t'){ if (tk) tk[m.h.k] = money2(v) } else { const d = items.find(i => i.id === m.d0.id); if (d) draftOf(d)[m.h.k] = money2(v) } sheetUi() };
+const was_ = m => m.h.k === 'p' ? m.d0.a.p : m.d0[m.h.k] || 0;
+function dropLevel(m, undo){ const d = m.d0.id === '_t' ? tk && tkItem() : items.find(i => i.id === m.d0.id); if (!d || !m.h?.k || !m.moved) return ui(); if (undo) return dragLevel(m, was_(m)); setLevel(d, m.h.k, tk ? tk[m.h.k] : draftOf(d)[m.h.k], was_(m)) }
+const toUnit = (d, k, v) => unit === 'p' ? money(v) : (n => (n < 0 ? k === 's' ? '+' : '-' : '')+(unit === 'k' ? Math.round(Math.abs(n)*100) : money(Math.abs(n)*d.q)))((v-d.a.p)*d.d*(k === 's' ? -1 : 1));
+const fromUnit = (d, k, t) => { const v = num(t)*((k === 's' ? /^\s*\+/ : /^\s*[-−]/).test(t) ? -1 : 1); /* en el stop, 20 y -20 son perder 20; +20 es asegurar 20 */ return !num(t) ? 0 : unit === 'p' ? v : d.a.p+(unit === 'k' ? v/100 : v/d.q)*d.d*(k === 's' ? -1 : 1) };
+let tkSig = '';
+function sheetUi(){
+  const o = picked(), show = isD() && !hidden && !tool && !!(tk || o); if (pend && pend.id !== sel){ const there = items.some(i => i.id === pend.id); pend = null; dirty = true; if (there) say('No confirmaste el cambio, así que se quedó como estaba') }
+  if ($('tk').hidden && show) $('msg').hidden = true; $('tk').hidden = !show; $('tkb').setAttribute('aria-pressed', !!tk); if (!show){ tkEx = false; if (tkSig){ tkSig = ''; $('views').style.setProperty('--tk', '0px') } return }
+  const d = tkNow(), isNew = !!tk, m = isNew && tk.k === 'mkt', ord = d.type === 'ord', b = now_(), set = (id, v) => { const i = $(id); if (document.activeElement !== i || !i.dataset.dirty) i.value = v }, ed = !isNew && (!!pend || ['p','s','g'].some(k => $('tk-'+k).dataset.dirty));
+  $('tk').classList.toggle('ex', tkEx); $('tk').classList.toggle('mod', !isNew); $('tk').classList.toggle('new_', isNew); $('tk-n').textContent = isNew ? 'BTCUSD' : `${mName(d)} ${nl(d)}`; $('tk-n').style.color = isNew ? '' : d.d > 0 ? BUY : SELL;
+  $('tk-d').textContent = isNew || ord ? money(b)+'   '+money(buyAt()) : sgn(money2(pnl(d)))+' USD'; $('tk-d').className = isNew || ord ? '' : cls(money2(pnl(d)));
+  for (const k of ['s','g']) $('tk-t'+k).setAttribute('aria-pressed', !!d[k]); $('tk-go').setAttribute('aria-expanded', tkEx); $('tk-go').setAttribute('aria-label', tkEx ? 'Ver el gráfico' : 'Abrir la orden completa');
+  for (const x of $('tk-k').children) x.setAttribute('aria-pressed', isNew && x.dataset.k === tk.k); for (const x of $('tk-u').children) x.setAttribute('aria-pressed', x.dataset.u === unit);
+  $('tk-fl').hidden = $('tk-mg').hidden = $('tk-r').hidden = !isNew; $('tk-fp').hidden = !ord; $('tk-xc').hidden = !isNew || m; $('tk-cc').hidden = !isNew; $('tk-okw').hidden = !isNew; $('tk-ok').hidden = m; $('tk-s2').hidden = $('tk-b2').hidden = !m;
+  $('tk-m').hidden = isNew; $('pe-x').hidden = ed; $('pe-no').hidden = $('pe-ok').hidden = !ed; $('pe-x').textContent = ord ? 'Eliminar orden' : 'Cerrar posición';
+  set('tk-p', money(d.a.p)); for (const k of ['s','g']){ set('tk-'+k, d[k] ? toUnit(d, k, d[k]) : ''); const v = d[k] ? money2(gain(d, d[k])) : 0; $('tk-'+k+'d').textContent = d[k] ? sgn(v)+' USD' : ''; $('tk-'+k+'d').className = cls(v) }
+  if (isNew){ const w = wallet(), one = (d.a.p || b)*acc.lote/book.demo.apal, max = Math.max(acc.paso, Math.min(100, w.free/one)); set('tk-l', fixL(lotes)); $('tk-r').dataset.max = max; if (document.activeElement !== $('tk-r')) $('tk-r').value = Math.min(100, Math.sqrt(lotes/max)*100); $('tk-mg').innerHTML = `<span>Margen ≈ ${money(one*lotes)} USD</span><span>Libre: ${money(w.free)} USD</span>`; if (!m){ $('tk-ok').textContent = 'Colocar '+KO[tk.k]; $('tk-ok').className = tk.k[0] === 'b' ? 'by' : 'sy' } }
+  const S = [tkEx, isNew, innerWidth].join(); if (S !== tkSig){ tkSig = S; if (!tkEx || $('views').style.getPropertyValue('--tk') === '0px') $('views').style.setProperty('--tk', (tkEx ? 100 : $('tk').offsetHeight)+'px'); if (!tkEx) $('tk').scrollTop = 0 }
 }
-for (const k of ['s','g']){ const i = $('pe-'+k); i.oninput = () => { i.dataset.dirty = 1; posUi() }; i.onblur = () => { delete i.dataset.dirty; posUi() }; i.onchange = () => { const d = items.find(x => x.id === i.dataset.id); if (d && d.id === sel){ const t = i.value.trim(), v = num(t); delete i.dataset.dirty; if (t && !v) return ui(); setLevel(d, k, v) } }; i.onkeydown = e => { if (e.key === 'Enter') i.blur() } }
-$('pe-c').onclick = () => { sel = null; ui() };
-$('pe-x').onclick = async () => { const d = items.find(i => i.id === sel && i.type === 'pos'); if (!d) return; if (!isLive()) return say('Espera a que el precio esté en vivo'); await closePos(d, now_(), Date.now(), 'La cerraste tú') };
-async function closePos(d, price, at, why){ // la quita del gráfico y deja el resultado en el diario de la demo
+const posUi = sheetUi;
+$('tkb').onclick = () => { if (tk){ tk = null; dirty = true; return sheetUi() } if (!bars.length) return; if (tool) setTool(''); panel(false); lookPanel(false); openTk('mkt') };
+$('tk-k').onclick = e => { const k = e.target.closest('button')?.dataset.k; if (k && tk && k !== tk.k) kind(k) };
+for (const k of ['s','g']) $('tk-t'+k).onclick = $('tk-i'+k).onclick = () => { const d = tkNow(); if (d) setLevel(tk ? d : picked(), k, d[k] ? 0 : usual(d, k)) };
+const shut = () => { tk = null; pend = null; sel = null; ui() };
+$('tk-c').onclick = () => { if (pend) say('No confirmaste el cambio, así que se quedó como estaba'); shut() }; $('tk-go').onclick = () => { tkEx = !tkEx; sheetUi() };
+{ let y0 = null; const h = $('tk-t'), end = e => { if (y0 === null) return; const dy = e.clientY-y0; y0 = null; if (Math.abs(dy) < 28) return; if (dy < 0) tkEx = true; else if (tkEx) tkEx = false; else return $('tk-c').click(); sheetUi() }; h.addEventListener('pointerdown', e => { y0 = e.target.closest('button') ? null : e.clientY; if (y0 !== null) h.setPointerCapture(e.pointerId) }); h.addEventListener('pointerup', end); h.addEventListener('pointercancel', () => y0 = null) }
+$('tk-u').onclick = e => { const u = e.target.closest('button')?.dataset.u; if (u){ unit = u; store.set('unidad', u); sheetUi() } };
+function typed(k, t){ const d = tkNow(); if (!d) return; if (k === 'l') return lot(num(t)); if (t.trim() && !num(t)) return sheetUi(); setLevel(tk ? d : picked(), k, k === 'p' ? num(t) : fromUnit(d, k, t)) }
+for (const k of ['l','p','s','g']){ const i = $('tk-'+k); i.oninput = () => { i.dataset.dirty = 1; if (!tk) sheetUi() }; i.onfocus = () => i.select(); i.onchange = () => { delete i.dataset.dirty; typed(k, i.value) }; i.onblur = () => { delete i.dataset.dirty; sheetUi() }; i.onkeydown = e => { if (e.key === 'Enter') i.blur() } }
+function nudge(k, n){ const d = tkNow(); if (!d) return; if (k === 'l') return lot(lotes+n*acc.paso); const o = tk ? d : picked(); if (k === 'p') return setLevel(o, 'p', d.a.p+n); if (!d[k]) return setLevel(o, k, usual(d, k)); const st = unit === 'p' ? 1 : (unit === 'k' ? 1 : .1/d.q)*d.d*(k === 's' ? -1 : 1); setLevel(o, k, d[k]+n*st, d[k]) }
+{ let T; const stop = () => clearTimeout(T); // dejar apretado sigue subiendo o bajando
+  $('tk').addEventListener('pointerdown', e => { const b = e.target.closest('[data-f]'); if (!b) return; e.preventDefault(); document.activeElement?.blur?.(); let w = 420; const go = () => { nudge(b.dataset.f, +b.dataset.n); w = Math.max(45, w*.75); T = setTimeout(go, w) }; go() });
+  $('tk').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (b && !e.detail) nudge(b.dataset.f, +b.dataset.n) }); for (const v of ['pointerup','pointercancel','blur']) addEventListener(v, stop) }
+$('tk-r').oninput = e => { const x = +e.target.value/100, st = acc.paso; lot(Math.floor(Math.max(st, x*x*+e.target.dataset.max)/st)*st) };
+$('tk-x').onchange = e => { if (tk) tk.exp = e.target.value }; $('tk-cm').oninput = e => { if (tk) tk.cm = e.target.value.slice(0, 31) };
+$('tk-s2').onclick = () => quick(-1); $('tk-b2').onclick = () => quick(1);
+function mirror(dir){ const d = tkItem(); if (unit === 'p' || d.d === dir) return {}; const p = dir > 0 ? buyAt() : now_(), f = v => v ? money2(p-(v-d.a.p)) : 0; return {s:f(d.s), g:f(d.g)} } // en pips o USD la distancia vale para los dos lados
+$('tk-ok').onclick = async () => { if (!tk || tk.k === 'mkt') return; const d = tkItem(), e = badAll(d); if (e) return say(e); if (!await canOpen(d.q, d.a.p) || !tk) return; const t = Date.now(), end = new Date(); end.setHours(24,0,0,0); const exp = {h:end.getTime(), s:t+7*864e5}[tk.exp];
+  items.push({id:newId(t), type:'ord', k:tk.k, color:d.d > 0 ? BUY : SELL, name:'', a:{t:bars[bars.length-1].t, p:tk.p}, d:d.d, q:Math.round(d.q*1e8)/1e8, l:d.l, t, v:t, ...(tk.s ? {s:tk.s} : {}), ...(tk.g ? {g:tk.g} : {}), ...(exp ? {exp} : {}), ...(tk.cm.trim() ? {cm:tk.cm.trim()} : {})});
+  const n = `${mName(d)} ${nl(d)} en ${money(tk.p)}`; tk = null; save(); say('Hecho. '+n) };
+$('pe-ok').onclick = () => { const d = items.find(i => i.id === pend?.id); if (!d) return ui(); if (!isLive()) return say('Espera a que el precio esté en vivo'); const e = badAll(eff(d)); if (e) return say(e);
+  if (d.type === 'ord') d.a.p = pend.p; for (const k of ['s','g']) if (pend[k]) d[k] = pend[k]; else delete d[k]; d.v = Date.now(); pend = null; tkEx = false; save(); say('Hecho. '+(d.s ? 'SL '+money(d.s) : 'Sin SL')+(d.g ? ', TP '+money(d.g) : ', sin TP')) };
+$('pe-no').onclick = () => { pend = null; dirty = true; document.activeElement?.blur(); ui() };
+$('pe-x').onclick = () => { const d = picked(); if (d) quit(d) };
+async function quit(d){ if (d.type === 'ord'){ dropOrd(d, 'Cancelada', Date.now()); return say('Orden eliminada') } if (!isLive()) return say('Espera a que el precio esté en vivo'); await closePos(d, money2(out(d)), Date.now(), 'La cerraste tú') }
+
+/* Lo que pasa con cada orden y operación */
+function logOrd(d, st, at){ if (!book.demo) return; const L = (book.demo.ords || []).filter(o => o.id !== d.id); setBook({demo:{...book.demo, ords:[...L, {id:d.id, k:d.k, q:d.q, l:d.l, p:d.a.p, s:d.s || 0, g:d.g || 0, t:d.t, at, st}].slice(-60)}}) }
+function dropOrd(d, st, at){ items = items.filter(i => i.id !== d.id); if (sel === d.id) sel = null; if (pend?.id === d.id) pend = null; logOrd(d, st, at); save(); if (st === 'Expirada') say(`${KO[d.k]} expirada`) }
+function fillOrd(d, at){ logOrd(d, 'Ejecutada', at); const n = KO[d.k]; if (pend?.id === d.id) pend = null; d.type = 'pos'; delete d.k; delete d.exp; d.t = d.v = at; save(); say(`Entró tu ${n}: ${mName(d)} ${nl(d)} en ${money(d.a.p)}`); if (alerts) notify('Demo: entró tu '+n, `${nl(d)} lotes en ${money(d.a.p)}`, d.id) }
+const cleanTr = o => { const n = v => Number.isFinite(+v) && +v > 0 ? +v : 0; return o && typeof o === 'object' && n(o.q) && n(o.e) && n(o.x) ? {d:o.d === -1 ? -1 : 1, q:n(o.q), l:n(o.l) || 1, e:n(o.e), x:n(o.x), s:n(o.s), g:n(o.g), t:n(o.t), w:String(o.w || '').slice(0,60), c:String(o.c || '').slice(0,31)} : null };
+async function closePos(d, price, at, why){ // la quita del gráfico y deja el resultado en el diario y el historial de la demo
   if (closingPos.has(d.id)) return; closingPos.add(d.id);
-  try { await ready; if (!base) return; const v = money2(pnl(d, price)), id = 'op'+d.id, L = lots(d.q, d.l, false);
+  try { await ready; if (!base) return; const v = money2(gain(d, price)), id = 'op'+d.id, L = lots(d.q, d.l, false);
     if (!notes.some(n => n.id === id)){
-      const n = {...fresh(), id, at, price, res:v >= 0 ? 'g' : 'p', cta:'d', monto:cleanUsd(Math.abs(v)), riesgo:d.s && (d.a.p-d.s)*d.d > 0 ? cleanUsd(Math.abs(d.a.p-d.s)*d.q) : 0, text:`${side(d)} de ${L} en la demo. Entrada ${money(d.a.p)}, salida ${money(price)}. ${why}.`};
-      if ($('diary').hidden && !document.hidden && bars.length && isD() && Date.now()-at < 60000){ if (sel === d.id) sel = null; ui(); dirty = true; render(); n.img = await shoot(n); n.pic = !!n.img }
+      const n = {...fresh(), id, at, price, res:v >= 0 ? 'g' : 'p', cta:'d', monto:cleanUsd(Math.abs(v)), riesgo:d.s && (d.a.p-d.s)*d.d > 0 ? cleanUsd(Math.abs(d.a.p-d.s)*d.q) : 0, tr:cleanTr({d:d.d, q:d.q, l:d.l, e:d.a.p, x:price, s:d.s, g:d.g, t:d.t, w:why, c:d.cm}), text:`${side(d)} de ${L} en la demo. Entrada ${money(d.a.p)}, salida ${money(price)}. ${why}.`+(d.cm ? ' '+d.cm : '')};
+      if ($('diary').hidden && $('mt').hidden && !document.hidden && bars.length && isD() && Date.now()-at < 60000){ if (sel === d.id) sel = null; ui(); dirty = true; render(); n.img = await shoot(n); n.pic = !!n.img }
       if (!await keep(n)) return; if (!notes.some(x => x.id === id)) notes.push(n);
     }
-    items = items.filter(i => i.id !== d.id); if (sel === d.id) sel = null; save(); stale = true; if (!$('diary').hidden && !typing()) draw();
-    const lost = book.demo && total('d')-book.demo.banco <= -book.demo.banco*book.demo.total/100+.005, t = `${side(d)} cerrada: ${v < 0 ? 'perdiste' : 'ganaste'} ${usd(v)}. ${why}`;
+    items = items.filter(i => i.id !== d.id); if (sel === d.id) sel = null; if (pend?.id === d.id) pend = null; save(); stale = true; if (!$('diary').hidden && !typing()) draw(); badge(); drawDesk();
+    const lost = book.demo && total('d')-book.demo.banco <= -book.demo.banco*book.demo.total/100+.005, t = `${mName({...d, type:'pos'})} ${nl(d)} cerrada: ${v < 0 ? 'perdiste' : 'ganaste'} ${usd(v)}. ${why}`;
     say(t+(lost && isD() ? '. Llegaste a la pérdida máxima total de tu demo' : '')); if (alerts && why !== 'La cerraste tú') notify('Demo: '+(v < 0 ? 'perdiste ' : 'ganaste ')+usd(v), t, id);
   } finally { closingPos.delete(d.id) }
 }
-const liq = d => d.a.p-d.d*Math.max(0, total('d'))/d.q; // precio donde esa operación sola se acaba el saldo
-function touched(d, lo, hi){ // si en la misma vela tocó los dos, cuenta el stop
-  const z = liq(d), up = d.d > 0, worse = d.s && (d.s-z)*d.d > 0 ? d.s : z; if (worse > 0 && (up ? lo <= worse : hi >= worse)) return {p:worse, why:worse === d.s ? 'Tocó el stop loss' : 'Se acabó el saldo'};
-  if (d.g && (up ? hi >= d.g : lo <= d.g)) return {p:d.g, why:'Tocó el take profit'}; return null;
+const liq = d => d.a.p-d.d*Math.max(0, total('d'))/d.q; // precio de salida donde esa operación sola se acaba el saldo
+function touched(d, lo, hi, only){ // si tocó los dos a la vez, cuenta el stop
+  lo = out(d, lo); hi = out(d, hi); const z = liq(d), up = d.d > 0, worse = d.s && (d.s-z)*d.d > 0 ? d.s : z; if (only !== 'g' && worse > 0 && (up ? lo <= worse : hi >= worse)) return {p:worse, why:worse === d.s ? 'Tocó el stop loss' : 'Se acabó el saldo'};
+  if (only !== 's' && d.g && (up ? hi >= d.g : lo <= d.g)) return {p:d.g, why:'Tocó el take profit'}; return null;
 }
-async function scan(d){ // lo que pasó mientras la app estaba cerrada o en pausa
-  const now = Date.now(); let from = Math.max(d.v, okAt); const min = Math.ceil(from/6e4)*6e4, look_ = (a, w) => { for (const k of a){ const h = touched(d, +k[3], +k[2]); if (h) return {...h, at:Math.min(now, +k[0]+w)} } };
-  if (min > from){ const h = look_(await api(`klines?symbol=BTCUSDT&interval=1s&startTime=${Math.ceil(from/1e3)*1e3}&endTime=${Math.min(min-1, now)}&limit=60`), 999); if (h) return h }
-  for (from = min; from <= now;){ const a = await api(`klines?symbol=BTCUSDT&interval=1m&startTime=${from}&limit=1000`), h = look_(a, 59999); if (h) return h; if (a.length < 1000) return null; from = +a[a.length-1][0]+6e4 }
-  return null;
+const trig = (d, lo, hi) => { const a = d.d > 0 ? sp() : 0; return d.k === 'bl' || d.k === 'ss' ? lo+a <= d.a.p : hi+a >= d.a.p };
+async function scan(d0){ // lo que pasó con la app cerrada o en pausa: vela por vela de 1 minuto, y de 1 segundo donde algo se tocó
+  const d = copy(d0), ev = [], now = Date.now(), from = Math.max(d.v, okAt), min = Math.ceil(from/6e4)*6e4;
+  const any = k => d.type === 'ord' ? d.exp && +k[0]+59999 >= d.exp || trig(d, +k[3], +k[2]) : touched(d, +k[3], +k[2]);
+  const one = (k, w) => { const lo = +k[3], hi = +k[2], at = Math.min(now, +k[0]+w);
+    if (d.type === 'ord'){ if (d.exp && +k[0] >= d.exp){ ev.push({x:'exp', at:d.exp}); return true } if (!trig(d, lo, hi)) return false; const lim = d.k[1] === 'l'; d.type = 'pos'; ev.push({x:'fill', at}); const h = touched(d, lo, hi, lim ? 's' : 'g'); if (h) ev.push({x:'close', ...h, at}); return !!h }
+    const h = touched(d, lo, hi); if (h) ev.push({x:'close', ...h, at}); return !!h };
+  const secs = async (a, b) => { const L = await api(`klines?symbol=BTCUSDT&interval=1s&startTime=${a}&endTime=${b}&limit=1000`); for (const k of L) if (one(k, 999)) return true; return L.length ? false : null };
+  if (min > from && await secs(Math.ceil(from/1e3)*1e3, Math.min(min-1, now))) return ev;
+  for (let t = min; t <= now;){ const a = await api(`klines?symbol=BTCUSDT&interval=1m&startTime=${t}&limit=1000`);
+    for (const k of a) if (any(k)){ const r = await secs(+k[0], +k[0]+59999); if (r || r === null && one(k, 59999)) return ev }
+    if (a.length < 1000) break; t = +a[a.length-1][0]+6e4 }
+  return ev;
 }
+function badge(){ const w = wallet(); $('mtb-v').textContent = w.fl < 0 && w.fl > -.005 ? '0.00' : (w.fl < 0 ? '−' : '')+money(Math.abs(w.fl)); $('mtb-v').className = w.n ? cls(money2(w.fl)) : ''; }
 async function demoTick(p){
-  $('ob-sp').textContent = $('ob-bp').textContent = money(p); const L = openPos(); if (!L.length){ okAt = Date.now(); return } dirty = true; posUi();
+  $('ob-sp').textContent = money(p); $('ob-bp').textContent = money(p+sp()); if (lastBid && p !== lastBid) $('ob').classList.toggle('dn', p < lastBid); lastBid = p;
+  badge(); if (!$('mt').hidden) deskNums(); if (tk || picked()){ dirty = true; sheetUi() }
+  const L = items.filter(isP); if (!L.length){ okAt = Date.now(); return } dirty = true;
   if (scanning || cloud && performance.now() < 15000 && (busy || performance.now() < 4000)) return; // primero se une lo del otro dispositivo
   scanning = true;
-  try { await ready; const t0 = Date.now();
-    if (t0-okAt > 15000){ const hits = []; for (const d of L){ const h = await scan(d); if (h) hits.push([d.id, d.v, h]) } hits.sort((a,b) => a[2].at-b[2].at); okAt = t0;
-      for (const [id, v, h] of hits){ const d = items.find(i => i.id === id); if (d && d.v === v) await closePos(d, h.p, h.at, h.why) } return }
-    okAt = t0; for (const d of L){ const h = touched(d, p, p); if (h) await closePos(d, h.p, t0, h.why) }
-    const R = openPos(); if (R.length > 1 && total('d')+R.reduce((s,d) => s+pnl(d, p), 0) <= 0) for (const d of R) await closePos(d, p, t0, 'Se acabó el saldo');
+  try { await ready; const t0 = Date.now(), get = id => items.find(i => i.id === id);
+    if (t0-okAt > 15000){ const R = []; for (const d of L) for (const e of await scan(d)) R.push({id:d.id, v:d.v, e}); R.sort((a,b) => a.e.at-b.e.at); okAt = t0; const mine_ = new Set();
+      for (const {id, v, e} of R){ const d = get(id); if (!d || d.v !== v && !mine_.has(id)) continue; mine_.add(id); if (e.x === 'exp') dropOrd(d, 'Expirada', e.at); else if (e.x === 'fill') fillOrd(d, e.at); else await closePos(d, e.p, e.at, e.why) } return }
+    okAt = t0; for (const d of L){ if (!get(d.id)) continue; if (d.type === 'ord'){ if (d.exp && d.exp <= t0) dropOrd(d, 'Expirada', d.exp); else if (trig(d, p, p)) fillOrd(d, t0); continue } const h = touched(d, p, p); if (h) await closePos(d, h.p, t0, h.why) }
+    if (openPos().length > 1 && wallet().eq <= 0) for (const d of openPos()) await closePos(d, money2(out(d, p)), t0, 'Se acabó el saldo');
   } catch {} finally { scanning = false }
 }
+
+/* Pantallas de Trading e Historial */
+let deskV = 't', deskT = 'p', deskR = 'a', deskO = '';
+async function desk(on){ if ($('mt').hidden === !on) return; if (on){ if (tool) setTool(''); panel(false); lookPanel(false); layers(false); accs(false); await ready; await tab(false); shut() } $('mt').hidden = !on; $('wrap').inert = on; document.body.classList.toggle('desk', on); $('mtb').setAttribute('aria-pressed', on); $('tc').setAttribute('aria-pressed', !on && $('diary').hidden); if (on){ deskO = ''; drawDesk(); $('mt').scrollTop = 0 } }
+$('mtb').onclick = () => desk(true);
+$('dock').addEventListener('click', e => { if (!$('mt').hidden && !e.target.closest('#mtb')) desk(false) }, true);
+$('mt-n').onclick = async () => { await desk(false); openTk('mkt', true) };
+$('mt-v').onclick = e => { const v = e.target.closest('button')?.dataset.v; if (v){ deskV = v; deskO = ''; drawDesk(); $('mt').scrollTop = 0 } };
+const stamp = t => dayKey(t).replaceAll('-', '.')+' '+hour(t), dirTag = d => `<em class="${d.d > 0 ? 'by' : 'sy'}">${d.d > 0 ? 'buy' : 'sell'} ${nl(d)}</em>`, dots_ = (a, k, v = '') => `<div class="dl"><span>${a}</span><i></i><b data-n="${k}">${v}</b></div>`;
+const row_ = (id, a, b, c, more) => `<div class="mr${deskO === id ? ' on' : ''}"><button data-id="${id}" aria-expanded="${deskO === id}"><div><b>${a}</b><span>${b}</span></div>${c}</button>${deskO === id ? `<div class="mo">${more}</div>` : ''}</div>`;
+const kv = L => `<dl>${L.filter(x => x[1]).map(([a,b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>`;
+function closedOps(){ // las que cerró la demo; las de antes de esta versión se leen de su texto
+  const from = {a:0, d:new Date().setHours(0,0,0,0), s:Date.now()-7*864e5, m:Date.now()-30*864e5}[deskR];
+  return notesOf('d').filter(n => amt(n) || n.id.startsWith('op')).map(n => { let r = n.tr; if (!r && n.id.startsWith('op')){ const m = /^(Compra|Venta) de ([\d.,]+) lotes? en la demo\. Entrada ([\d.,]+), salida ([\d.,]+)\.\s*([^.]*)/.exec(n.text); if (m) r = cleanTr({d:m[1] === 'Compra' ? 1 : -1, q:num(m[2])*acc.lote, l:acc.lote, e:num(m[3]), x:num(m[4].replace(/\.$/, '')), t:0, w:m[5]}) } return {n, r, v:amt(n), at:n.at} }).filter(x => x.at >= from).sort((a,b) => b.at-a.at);
+}
+function drawDesk(){
+  if ($('mt').hidden) return; for (const b of $('mt-v').children) b.setAttribute('aria-pressed', b.dataset.v === deskV); $('mt-n').hidden = deskV !== 't'; $('mt-f').hidden = deskV === 't'; const Y = $('mt').scrollTop;
+  if (deskV === 't'){
+    const P = openPos(), O = items.filter(d => d.type === 'ord'), info = d => kv([['Stop loss', d.s && money(d.s)], ['Take profit', d.g && money(d.g)], [d.type === 'ord' ? 'Colocada' : 'Abierta', stamp(d.t)], ['Vence', d.exp && stamp(d.exp)], ['Comentario', d.cm && esc(d.cm)]])+`<div class="mb"><button data-m="${d.id}">Modificar</button><button data-q="${d.id}">${d.type === 'ord' ? 'Eliminar' : 'Cerrar'}</button></div>`;
+    $('mt-b').innerHTML = `<p id="mt-fl" data-n="fl"></p>${dots_('Balance:','bal')}${dots_('Equidad:','eq')}${P.length ? dots_('Margen:','mg') : ''}${dots_('Margen libre:','free')}${P.length ? dots_('Nivel de margen (%):','lvl') : ''}`+
+      (P.length ? '<h3>Posiciones</h3>'+P.map(d => row_(d.id, 'BTCUSD, '+dirTag(d), `${money(d.a.p)} → <u data-n="x${d.id}"></u>`, `<strong data-n="v${d.id}"></strong>`, info(d))).join('') : '')+
+      (O.length ? '<h3>Órdenes</h3>'+O.map(d => row_(d.id, `BTCUSD, <em class="${d.d > 0 ? 'by' : 'sy'}">${KO[d.k].toLowerCase()}</em>`, `${nl(d)} en ${money(d.a.p)}`, `<strong data-n="x${d.id}"></strong>`, info(d))).join('') : '')+(P.length || O.length ? '' : '<p class="nada">No tienes operaciones abiertas. Toca el botón de arriba a la derecha para crear una orden.</p>'); deskNums();
+  } else {
+    const C = closedOps(), D = book.demo, none = '<div class="mv"><svg viewBox="0 0 24 24"><path d="M6 5h12l3 9v6H3v-6zM3 14h5a4 4 0 0 0 8 0h5"/></svg><p>Historial vacío</p></div>', val = v => `<strong class="${cls(v)}">${v < 0 ? '−' : ''}${money(Math.abs(v))}</strong>`; let H = '';
+    if (deskT === 'p') H = C.filter(x => x.r).map(({n, r, v}) => row_(n.id, 'BTCUSD, '+dirTag(r), `${money(r.e)} → ${money(r.x)}`, `<div class="mt2"><small>${stamp(n.at)}</small>${val(v)}</div>`, kv([['Abierta', r.t && stamp(r.t)], ['Cerrada', stamp(n.at)], ['Stop loss', r.s && money(r.s)], ['Take profit', r.g && money(r.g)], ['Motivo', esc(r.w)], ['Comentario', esc(r.c)]])+`<div class="mb"><button data-j="${n.id}">Ver en el diario</button></div>`)).join('');
+    const since = {a:0, d:new Date().setHours(0,0,0,0), s:Date.now()-7*864e5, m:Date.now()-30*864e5}[deskR], ords = D?.ords || [], ops = [...C.filter(x => x.r).map(x => ({id:x.n.id.slice(2), ...x.r, a:{p:x.r.e}, end:x.at, px:x.r.x, v:x.v})), ...openPos()];
+    if (deskT === 'o'){ const L = ords.map(o => ({at:o.at, a:`BTCUSD, <em class="${o.k[0] === 'b' ? 'by' : 'sy'}">${KO[o.k].toLowerCase()}</em>`, b:`${nl(o)} en ${money(o.p)}`, c:o.st})); for (const o of ops){ if (o.t && !ords.some(x => x.id === o.id)) L.push({at:o.t, a:'BTCUSD, '+dirTag(o), b:`${nl(o)} a mercado`, c:'Ejecutada'}); if (o.end) L.push({at:o.end, a:'BTCUSD, '+dirTag({...o, d:-o.d}), b:`${nl(o)} a mercado, cierre`, c:'Ejecutada'}) }
+      H = L.filter(x => x.at >= since).sort((a,b) => b.at-a.at).map(x => `<div class="mr"><div class="ml"><div><b>${x.a}</b><span>${x.b}</span></div><div class="mt2"><small>${stamp(x.at)}</small><span>${x.c}</span></div></div></div>`).join('') }
+    if (deskT === 't'){ const L = []; for (const o of ops){ if (o.t) L.push({at:o.t, a:'BTCUSD, '+dirTag(o)+', in', b:'en '+money(o.a.p), v:''}); if (o.end) L.push({at:o.end, a:'BTCUSD, '+dirTag({...o, d:-o.d})+', out', b:'en '+money(o.px), v:val(o.v)}) } for (const x of C) if (!x.r) L.push({at:x.at, a:'Resultado del diario', b:esc(x.n.text.slice(0,40)), v:val(x.v)}); if (D?.desde || L.length || D) L.push({at:D?.desde || 0, a:'Balance', b:'Depósito inicial', v:val(D?.banco || 0)});
+      H = L.filter(x => x.at >= since).sort((a,b) => b.at-a.at).map(x => `<div class="mr"><div class="ml"><div><b>${x.a}</b><span>${x.b}</span></div><div class="mt2"><small>${x.at ? stamp(x.at) : ''}</small>${x.v}</div></div></div>`).join('') }
+    const pr = money2(C.reduce((s,x) => s+x.v, 0));
+    $('mt-b').innerHTML = `<div class="mk2" role="group" aria-label="Historial">${[['p','Posiciones'],['o','Órdenes'],['t','Transacciones']].map(([k,t]) => `<button data-t="${k}" aria-pressed="${deskT === k}">${t}</button>`).join('')}</div>${H || none}${H ? `<div class="ms">${dots_('Beneficio:','', (pr < 0 ? '−' : '')+money(Math.abs(pr)))}${deskR === 'a' ? dots_('Depósito:','', money(D?.banco || 0))+dots_('Balance:','', money(total('d'))) : ''}</div>` : ''}`;
+  }
+  $('mt').scrollTop = Y;
+}
+function deskNums(){ if (deskV !== 't') return; const w = wallet(), set = (k, v, c) => { const e = $('mt-b').querySelector(`[data-n="${k}"]`); if (e){ e.textContent = v; if (c !== undefined) e.className = c } }, m = v => (v < -.004 ? '−' : '')+money(Math.abs(v)), L = items.filter(isP);
+  if (L.map(d => d.id+d.type).join() !== $('mt-b').dataset.s){ $('mt-b').dataset.s = L.map(d => d.id+d.type).join(); return drawDesk() }
+  set('fl', w.n ? m(w.fl)+' USD' : '', cls(money2(w.fl))); set('bal', m(w.bal)); set('eq', m(w.eq)); set('mg', m(w.mg)); set('free', m(w.free)); set('lvl', w.mg ? money(w.eq/w.mg*100) : '');
+  for (const d of L){ set('x'+d.id, money(d.type === 'ord' ? d.d > 0 ? buyAt() : now_() : out(d))); if (d.type === 'pos'){ const v = money2(pnl(d)); set('v'+d.id, m(v), cls(v)) } } }
+$('mt-b').onclick = async e => { const b = e.target.closest('button'), s = b?.dataset; if (!s) return; if (s.t){ deskT = s.t; deskO = ''; return drawDesk() } if (s.id){ deskO = deskO === s.id ? '' : s.id; return drawDesk() }
+  if (s.q){ const d = items.find(i => i.id === s.q); if (d){ await quit(d); drawDesk() } } if (s.m){ await desk(false); sel = s.m; hidden = false; tk = null; tkEx = true; ui() } if (s.j){ await desk(false); setView('d'); await tab(true); jump(s.j) } };
+$('mt-f').onchange = e => { deskR = e.target.value; drawDesk() };
 
 /* ---------- Actualizarse sola: compara su versión con la publicada al volver a la app ---------- */
 const VER = '__VERSION__', VERT = +'__FECHA__' || 0; let verAt = 0, verNew = '';
 const refresh = () => { try { sessionStorage.setItem('btc.ver', verNew) } catch {} location.reload() };
 // solo recarga sin preguntar si no interrumpe nada
-const idle = () => !tool && !draft && !drag && !sel && !big && $('diary').hidden && $('panel').hidden && $('look').hidden && !document.querySelector('dialog[open]') && !document.activeElement?.matches('input,textarea,select');
+const idle = () => !tool && !draft && !drag && !sel && !big && $('diary').hidden && $('panel').hidden && $('look').hidden && $('mt').hidden && !tk && !document.querySelector('dialog[open]') && !document.activeElement?.matches('input,textarea,select');
 async function checkVer(back){
   if (!VERT || location.protocol === 'file:') return false; verAt = Date.now();
   try { const v = (await (await fetch('version.json', {cache:'no-store'})).json()).v; if (!/^[0-9a-f]{12}$/.test(v) || v === VER) return false; verNew = v } catch { return null }
