@@ -44,6 +44,27 @@ h1{font-size:13px;line-height:1.3;font-weight:500;color:var(--dim)}
 
 #dock:has([aria-expanded=true]) button:not([aria-expanded=true]){color:var(--dim);font-weight:400}#dock:has([aria-expanded=true]) button:not([aria-expanded=true]) svg{background:none}
 
+/* Operación, estadísticas y riesgo */
+#kinds [data-tool=trade]{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:12px}
+#eb #er{width:auto;padding:0 14px;font-weight:600}
+#e4{display:flex;gap:6px;padding:6px;border-top:1px solid var(--line)}#e4 button{flex:1;padding:6px 8px;white-space:normal;line-height:1.3;color:#06231d;background:#2fb59a;font-weight:600}#e4 button+button{background:#f0574b;color:#2b0704}
+#e5{display:grid;gap:6px;padding:8px;border-top:1px solid var(--line)}#e5 label{display:flex;align-items:center;justify-content:space-between;gap:12px}#e5 input{width:140px;height:42px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:0 10px;font-size:16px;text-align:right}#p-ok,#r-add{background:var(--ink);color:var(--bg);font-weight:600}
+:root{--pos:light-dark(#0b7a63,#41c7ab);--neg:light-dark(#c2332a,#ff7a6e)}.pos{color:var(--pos)}.neg{color:var(--neg)}
+#vt{grid-column:1/-1;grid-row:2;display:flex;background:var(--pan);border-radius:10px;padding:3px}#vt button{flex:1 0 auto;min-height:40px;color:var(--dim)}#vt button[aria-pressed=true]{color:var(--ink)}
+#ve,#vr{font-variant-numeric:tabular-nums}#ve h3,#vr h3{font-size:18px;font-weight:650;margin:30px 0 10px}
+.bk{font-size:36px;font-weight:700;letter-spacing:-.02em;line-height:1.15;margin-top:6px}.bk+p{font-weight:600}.sub{color:var(--dim);font-size:14px}
+#eq{position:relative;margin-top:14px;touch-action:pan-y}#eq svg{display:block;width:100%;height:210px}#eq text{fill:var(--dim);font-size:12px}#tip{position:absolute;top:0;background:var(--ink);color:var(--bg);border-radius:8px;padding:6px 10px;font-size:13px;pointer-events:none;white-space:nowrap}
+.kp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border-radius:14px;overflow:hidden;margin:20px 0 0}.kp div{background:var(--pan);padding:12px 14px}.kp dt{color:var(--dim);font-size:13px}.kp dd{margin:0;font-size:20px;font-weight:650}
+.lm{margin-bottom:16px}.lm p{display:flex;justify-content:space-between;gap:12px}.lm p span:last-child{color:var(--dim);text-align:right}.lm i{display:block;height:8px;border-radius:4px;background:var(--sel);margin-top:6px;overflow:hidden}.lm b{display:block;height:100%;border-radius:4px;background:var(--ink)}.lm.bad b{background:#f0574b}.lm.ok b{background:#2fb59a}
+.ch{display:flex;align-items:center;margin:30px 0 8px}.ch h3{margin:0!important;flex:1}.ch button{width:44px;padding:0;display:grid;place-items:center}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.cal>*{border-radius:8px;min-height:54px;padding:4px 2px;text-align:center;font-size:12px;white-space:nowrap;overflow:hidden}.cal span{display:block;color:var(--dim);font-size:12px;font-weight:400}.cal b{display:block;font-size:13px;font-weight:650}.cal>small{min-height:0;color:var(--dim)}.cal .d{background:var(--pan)}.cal .g{background:color-mix(in srgb,#2fb59a 26%,var(--bg))}.cal .p{background:color-mix(in srgb,#f0574b 26%,var(--bg))}.cal button span{color:var(--ink)}.cal .hoy{outline:2px solid var(--ink);outline-offset:-2px}.cal .w{display:none}
+.tr{display:grid;grid-template-columns:1fr 1fr 1fr 1.4fr;gap:8px;padding:10px 0;border-top:1px solid var(--line)}.tr:first-child{border:0}.tr span:nth-child(n+2){text-align:right}
+.fl{display:flex;align-items:center;gap:8px;min-height:62px;padding:8px 0;cursor:pointer}.fl+.fl{border-top:1px solid var(--line)}.fl div{flex:1}.fl span{display:block;color:var(--dim);font-size:13px}.fl b{color:var(--dim);font-weight:400}
+.fl input,.lvl input{width:96px;height:44px;background:var(--pan);border:1px solid var(--line);border-radius:8px;padding:0 10px;font-size:16px;text-align:right}#r-banco{width:130px}
+.lvl{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:14px;padding:4px 14px 4px 4px;margin-bottom:8px}.lvl:has([aria-pressed=true]){border-color:var(--ink);background:var(--pan)}
+.lvl button{flex:1;display:grid;grid-template-columns:22px 1fr;gap:0 12px;align-items:center;text-align:left;white-space:normal;padding:10px;background:none!important;font-weight:400}.lvl button::before{content:"";grid-row:1/3;box-sizing:border-box;width:20px;height:20px;border-radius:50%;border:2px solid var(--dim)}.lvl button[aria-pressed=true]::before{border:6px solid var(--ink)}.lvl button b{font-size:16px}.lvl button span{color:var(--dim);font-size:14px;grid-column:2}.lvl input{width:62px;background:var(--bg)}
+#r-op{margin:14px 0}.nt{color:var(--dim);font-size:14px;margin-top:20px}
+
 /* Gráfico */
 #views{grid-area:views;position:relative;overflow:hidden}
 #wrap{position:absolute;inset:0;touch-action:none}
@@ -101,7 +122,7 @@ li>button:not(.pick){color:var(--dim)}
 #dw{max-width:980px;margin:auto;padding:0 16px 40px}
 #dh{position:sticky;top:0;z-index:2;background:var(--bg);display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;margin:0 -16px;padding:12px 16px}
 #dh h2{font-size:24px;font-weight:680;letter-spacing:-.01em}
-#q{grid-column:1/-1;grid-row:2;height:44px;background:var(--pan);border:1px solid #0000;border-radius:10px;padding:0 14px;font-size:16px}
+#q{grid-column:1/-1;grid-row:3;height:44px;background:var(--pan);border:1px solid #0000;border-radius:10px;padding:0 14px;font-size:16px}
 #sy{display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--dim);font-size:14px}#sb{color:var(--ink)}
 .day{font-size:19px;font-weight:650;margin:28px 0 10px;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px}.day span{font-size:14px;font-weight:400;color:var(--dim)}
 article{background:var(--pan);border-radius:14px;padding:8px 14px 14px;margin-bottom:12px}
@@ -110,7 +131,7 @@ article{background:var(--pan);border-radius:14px;padding:8px 14px 14px;margin-bo
 textarea{width:100%;height:110px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font:16px/1.4 ui-monospace,monospace;resize:none}
 article textarea,#nx{font:inherit;font-size:16px;line-height:1.5}
 article textarea{display:block;border-color:#0000;height:auto;min-height:84px;field-sizing:content;max-height:none}
-.res{display:flex;gap:8px;margin:10px 0 0}.res button{flex:1;max-width:180px;border:1px solid var(--line)}
+.mk{margin-top:10px}.res{display:flex;gap:8px}.amt{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px;color:var(--dim);font-size:14px}.amt input{width:130px;height:44px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:0 12px;font-size:16px;color:var(--ink);text-align:right}.res button{flex:1;max-width:180px;border:1px solid var(--line)}
 .res button:first-child[aria-pressed=true]{background:#2fb59a;border-color:#2fb59a;color:#06231d}.res button:last-child[aria-pressed=true]{background:#f0574b;border-color:#f0574b;color:#2b0704}
 .nada{color:var(--dim);max-width:44ch;margin:48px auto;text-align:center}
 #more{display:block;margin:24px auto 0}
@@ -133,8 +154,8 @@ body{grid-template:auto minmax(0,1fr)/80px minmax(0,1fr);grid-template-areas:"do
 .qt{display:contents}h1{display:none}#price{font-size:21px;order:0}#chg{order:1;font-size:14px;white-space:nowrap}#tfs{order:2;padding:0;margin:0 auto}#tfs button{min-width:42px}.lv{order:3;white-space:nowrap}
 .big #top{height:44px}.big #tfs{padding:0;margin:0}.big #tfs button{min-width:52px}
 .pn{left:10px;right:auto;top:10px;bottom:auto;width:340px;max-height:calc(100% - 20px);border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 28px #0005}
-#dh{grid-template-columns:1fr minmax(180px,320px) auto}#q{grid-column:2;grid-row:1}
-article:has(.pic){display:grid;grid-template:auto 1fr auto/minmax(0,1.4fr) minmax(0,1fr);column-gap:16px}article:has(.pic) .meta{grid-column:1/-1}article .pic{grid-row:2/4;margin:0;align-self:start}article .res,article textarea{max-width:none}
+#dh{grid-template-columns:auto auto minmax(120px,1fr) auto}#vt{grid-column:2;grid-row:1;margin-left:8px}#q{grid-column:3;grid-row:1}#add{grid-column:4}.kp{grid-template-columns:repeat(4,minmax(0,1fr))}#eq svg{height:260px}.cal{grid-template-columns:repeat(8,minmax(0,1fr))}.cal .w{display:block}
+article:has(.pic){display:grid;grid-template:auto 1fr auto/minmax(0,1.4fr) minmax(0,1fr);column-gap:16px}article:has(.pic) .meta{grid-column:1/-1}article .pic{grid-row:2/4;margin:0;align-self:start}article .mk{align-self:end}
 }
 @media(orientation:landscape) and (min-width:560px) and (max-height:460px){#top{height:44px}#dock{padding:2px}body{grid-template-columns:72px minmax(0,1fr)}#left::before{display:none}#tfs button{min-width:38px}#price{font-size:19px}#dock button{min-height:0;flex:1 1 0;font-size:11px;gap:0}#dock svg{padding:1px 12px}.day{margin-top:18px}}
 @media(prefers-reduced-motion:no-preference){.pn:not([hidden]){animation:in .16s ease-out}@keyframes in{from{opacity:0;translate:0 12px}}}
@@ -151,6 +172,9 @@ article:has(.pic){display:grid;grid-template:auto 1fr auto/minmax(0,1.4fr) minma
 <div id="edit" hidden><div id="eb">
 <button id="ec" aria-label="Color" title="Color" aria-expanded="false"><i></i></button>
 <button id="et" aria-label="Texto" title="Texto y posición" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M5 7V5h14v2M12 5v14M9 19h6"/></svg></button>
+<button id="ep" aria-label="Precios" title="Escribir los precios" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16M9 4v4M15 10v4M7 16v4"/></svg></button>
+<button id="ef" aria-label="Invertir entre compra y venta" title="Invertir entre compra y venta"><svg viewBox="0 0 24 24"><path d="M8 20V4M4 8l4-4 4 4M16 4v16M12 16l4 4 4-4"/></svg></button>
+<button id="er" aria-expanded="false">Resultado</button>
 <button id="ex" aria-label="Ampliar a los lados" title="Ampliar a los lados" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg></button>
 <button id="ek" aria-label="Bloquear" title="Bloquear"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path id="ekp"/></svg></button>
 <button id="es" aria-label="Guardar como plantilla" title="Guardar como plantilla"><svg viewBox="0 0 24 24"><path d="m12 4 2.5 5.2 5.7.8-4.1 4 1 5.7-5.1-2.7-5.1 2.7 1-5.7-4.1-4 5.7-.8z"/></svg></button>
@@ -158,6 +182,8 @@ article:has(.pic){display:grid;grid-template:auto 1fr auto/minmax(0,1.4fr) minma
 <button id="del" aria-label="Borrar" title="Borrar"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10.5 11v5M13.5 11v5"/></svg></button></div>
 <div id="e1" hidden><span id="sws"></span><label class="sw" title="Otro color"><input type="color" id="cx" aria-label="Otro color"></label></div>
 <div id="e2" hidden><textarea id="name" rows="1" maxlength="40" placeholder="Texto" aria-label="Texto del dibujo"></textarea><div id="pos" role="group" aria-label="Posición del texto"></div><div id="size" role="group" aria-label="Tamaño del texto"><button data-s="1" aria-label="Chico">A</button><button data-s="0" aria-label="Mediano">A</button><button data-s="2" aria-label="Grande">A</button></div></div>
+<div id="e4" hidden><button data-r="g"></button><button data-r="p"></button></div>
+<div id="e5" hidden><label>Entrada<input id="p-e" inputmode="decimal" autocomplete="off"></label><label>Stop<input id="p-s" inputmode="decimal" autocomplete="off"></label><label>Objetivo<input id="p-t" inputmode="decimal" autocomplete="off"></label><button id="p-ok">Aplicar</button></div>
 <div id="e3" hidden><button data-x="1"><svg viewBox="0 0 24 24"><path d="M20 12H4M10 6l-6 6 6 6"/></svg>Izquierda</button><button data-x="2">Derecha<svg viewBox="0 0 24 24"><path d="M4 12h16M14 6l6 6-6 6"/></svg></button></div></div>
 <section id="panel" class="pn" aria-label="Dibujos" hidden>
 <div class="pt"><h2>Dibujos</h2><button id="pc" aria-label="Cerrar dibujos"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
@@ -167,7 +193,8 @@ article:has(.pic){display:grid;grid-template:auto 1fr auto/minmax(0,1.4fr) minma
 <button data-tool="hline" title="Línea horizontal (H)"><svg viewBox="0 0 28 20"><path d="M2 10h24"/></svg>Horizontal</button>
 <button data-tool="arrow" title="Flecha (A)"><svg viewBox="0 0 28 20"><path d="M5 17 22 4M13 4h9v8"/></svg>Flecha</button>
 <button data-tool="circle" title="Círculo (C)"><svg viewBox="0 0 28 20"><circle cx="14" cy="10" r="8" fill="currentColor" fill-opacity=".25"/></svg>Círculo</button>
-<button data-tool="text" title="Texto (T)"><svg viewBox="0 0 28 20"><path d="M8 5V3h12v2M14 3v14M11.5 17h5"/></svg>Texto</button></div>
+<button data-tool="text" title="Texto (T)"><svg viewBox="0 0 28 20"><path d="M8 5V3h12v2M14 3v14M11.5 17h5"/></svg>Texto</button>
+<button data-tool="trade" title="Operación (O)"><svg viewBox="0 0 28 20"><path d="M3 2h22v10H3z" fill="currentColor" fill-opacity=".3"/><path d="M3 12h22v6H3z"/></svg>Operación: entrada, stop y objetivo</button></div>
 <div id="tw"><h3>Mis plantillas</h3><ul id="tpl"></ul></div>
 <h3>En el gráfico</h3><ul id="list"></ul><p id="none">Todavía no hay dibujos. Elige uno de arriba para empezar.</p>
 <div class="row"><button id="hide">Ocultar</button><button id="clear">Borrar todo</button><button id="pass">Pasar dibujos</button></div>
@@ -178,11 +205,23 @@ article:has(.pic){display:grid;grid-template:auto 1fr auto/minmax(0,1.4fr) minma
 <button id="big" aria-label="Ampliar gráfico" title="Ampliar gráfico"><svg viewBox="0 0 24 24"><path id="bigp"/></svg></button>
 </main>
 <section id="diary" aria-label="Day trading" hidden><div id="dw">
-<div id="dh"><h2>Day trading</h2><input id="q" type="search" placeholder="Buscar en tus notas" aria-label="Buscar en tus notas"><button id="add">Nueva nota</button></div>
-<div id="sy"><span id="ss" role="status"></span><button id="sb">Conectar</button></div>
+<div id="dh"><h2>Day trading</h2><div id="vt" role="group" aria-label="Partes de Day trading"><button data-v="d" aria-pressed="true">Diario</button><button data-v="e" aria-pressed="false">Estadísticas</button><button data-v="r" aria-pressed="false">Riesgo</button></div><input id="q" type="search" placeholder="Buscar en tus notas" aria-label="Buscar en tus notas"><button id="add">Nueva nota</button></div>
+<div id="vd"><div id="sy"><span id="ss" role="status"></span><button id="sb">Conectar</button></div>
 <div id="days"></div><button id="more" hidden>Ver anteriores</button>
 <div id="bk"><p id="bt"></p>
-<div class="row"><button id="exp">Guardar copia</button><button id="imp">Cargar copia</button><input id="file" type="file" accept=".json,application/json" hidden></div></div>
+<div class="row"><button id="exp">Guardar copia</button><button id="imp">Cargar copia</button><input id="file" type="file" accept=".json,application/json" hidden></div></div></div>
+<div id="ve" hidden></div>
+<div id="vr" hidden>
+<label class="fl"><div>Banco inicial<span id="r-now"></span></div><b>$</b><input id="r-banco" inputmode="decimal" autocomplete="off"></label>
+<h3>Nivel de riesgo</h3><div id="lvls"></div>
+<p id="r-op"></p><button id="r-add">Poner operación en el gráfico</button>
+<h3>Reglas de tu cuenta</h3>
+<label class="fl"><div>Meta de ganancia<span>Sobre tu banco inicial</span></div><input id="r-meta" inputmode="decimal" autocomplete="off"><b>%</b></label>
+<label class="fl"><div>Pérdida máxima en un día<span>Al llegar aquí, dejas de operar</span></div><input id="r-dia" inputmode="decimal" autocomplete="off"><b>%</b></label>
+<label class="fl"><div>Pérdida máxima total<span>Lo más que puede bajar tu cuenta</span></div><input id="r-total" inputmode="decimal" autocomplete="off"><b>%</b></label>
+<label class="fl"><div>BTC por lote<span>En tu MetaTrader, 1 lote es 1 BTC</span></div><input id="r-lote" inputmode="decimal" autocomplete="off"></label>
+<label class="fl"><div>Lote mínimo<span>El lotaje sube de este tanto en este tanto</span></div><input id="r-paso" inputmode="decimal" autocomplete="off"></label>
+<p class="nt">Los cálculos no incluyen comisiones ni el spread. Si el precio salta tu stop, la pérdida puede ser mayor.</p></div>
 </div></section>
 <section id="look" class="pn" aria-label="Ajustes" hidden>
 <div class="pt"><h2>Ajustes</h2><button id="lc" aria-label="Cerrar ajustes"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>

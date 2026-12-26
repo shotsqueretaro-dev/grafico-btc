@@ -216,7 +216,7 @@ $('nyb').onclick = () => {
 nyUi();
 
 /* ---------- Dibujos: se guardan por fecha real y precio, así valen en todas las temporalidades ---------- */
-const KIND = {zone:'Zona', line:'Línea', hline:'Horizontal', arrow:'Flecha', circle:'Círculo', text:'Texto'};
+const KIND = {zone:'Zona', line:'Línea', hline:'Horizontal', arrow:'Flecha', circle:'Círculo', text:'Texto', trade:'Operación'};
 const ONE = {hline:1, text:1}, MARKS = {arrow:1, circle:1, text:1}, RINGS = {zone:1, hline:1}; // de un solo punto, marcadores, y los que avisan
 let items = store.get('items', []), past = [], future = [], tool = '', sel = null, draft = null, drag = null, hidden = false;
 let color = store.get('color', COLORS[0]);
@@ -301,6 +301,18 @@ function textLines(d, P){
     out.push(s) }
   return {f, out, w:Math.max(...out.map(l => g.measureText(l).width))+20, h:out.length*f*1.35+14};
 }
+function pill(t, x, y, bg, fg, P){
+  g.font = '600 13px Inter,system-ui,sans-serif'; const w = g.measureText(t).width+14, l = Math.max(4, Math.min(x-w/2, P.w-w-4));
+  g.fillStyle = bg; g.beginPath(); g.roundRect(l, y-11, w, 22, 5); g.fill(); g.fillStyle = fg; g.fillText(t, l+7, y+4.5);
+}
+function paintTrade(d, a, b, on, P){
+  const s = series.priceToCoordinate(d.s), x = Math.min(a.x,b.x), w = Math.abs(a.x-b.x), m = x+w/2, p = plan(d), up = b.y < a.y ? -1 : 1; if (s === null) return;
+  for (const [y, c] of [[b.y,'#2fb59a'],[s,'#f0574b']]){ g.fillStyle = g.strokeStyle = c; g.globalAlpha = .2; g.fillRect(x, Math.min(a.y,y), w, Math.abs(a.y-y)); g.globalAlpha = 1; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x,y); g.lineTo(x+w,y); g.stroke() }
+  g.strokeStyle = ink(); g.lineWidth = on ? 2 : 1.5; g.beginPath(); g.moveTo(x,a.y); g.lineTo(x+w,a.y); g.stroke();
+  const f = d.fin?.r; if (f !== 'p') pill((f ? 'Ganaste ' : 'Ganas ')+usd(p.gain)+(f ? '' : ' en '+money(d.b.p)), m, b.y+up*20, '#2fb59a', '#06231d', P);
+  if (f !== 'g') pill((f ? 'Perdiste ' : 'Pierdes ')+usd(p.risk)+(f ? '' : ' en '+money(d.s)), m, s-up*20, '#f0574b', '#2b0704', P);
+  pill((p.over ? 'Lote mínimo' : LEVELS[p.n])+', '+lots(p.q)+', 1:'+p.rr.toFixed(2), m, a.y+up*20, ink(), look.bg, P); g.strokeStyle = ink();
+}
 function paintMark(d, a, b, on, P){ // flecha, círculo y texto
   if (d.type === 'text'){
     const t = textLines(d, P), c = g.fillStyle; boxes.set(d.id, {x:a.x, y:a.y, w:t.w, h:t.h});
@@ -325,6 +337,7 @@ function paint(d, P){
   const a = px(d.a), b = d.b && px(d.b), on = d.id === sel; if (a.y === null || b && b.y === null) return;
   g.strokeStyle = g.fillStyle = d.color === '#eef1f3' ? ink() : d.color; g.lineWidth = on ? 2.5 : 1.75; g.font = '600 13px Inter,system-ui,sans-serif';
   const pos = d.pos || 0, col = pos%3, row = Math.floor(pos/3), mark = MARKS[d.type]; let lx, ly;
+  if (d.type === 'trade') return void (b && (paintTrade(d, a, b, on, P), on && dots(d)));
   if (mark) paintMark(d, a, b, on, P);
   else if (d.type === 'zone'){
     const [x, x2] = sides(d, a, b), y = Math.min(a.y,b.y), w = x2-x, h = Math.abs(a.y-b.y);
@@ -338,10 +351,12 @@ function paint(d, P){
     const t = money(d.a.p); const w = g.measureText(t).width; g.fillText(t, P.w-w-8, a.y-6); lx = [8,P.w/2,row === 2 ? P.w-8 : P.w-w-20][col]; ly = row === 2 ? a.y+17 : a.y-6;
   }
   if (d.name && !mark){ g.textAlign = ['left','center','right'][col]; g.fillText(d.name, lx, ly); g.textAlign = 'left' }
-  if (on) for (const h of handles(d)){ g.beginPath(); g.arc(h.x,h.y,5.5,0,7); g.fillStyle = look.bg; g.fill(); g.lineWidth = 2; g.stroke() }
+  if (on) dots(d);
 }
+function dots(d){ for (const h of handles(d)){ g.beginPath(); g.arc(h.x,h.y,5.5,0,7); g.fillStyle = look.bg; g.fill(); g.lineWidth = 2; g.stroke() } }
 function handles(d){
-  if (ONE[d.type] || d.lock) return [];
+  if (ONE[d.type] || d.lock || d.fin) return [];
+  if (d.type === 'trade'){ const a = px(d.a), b = px(d.b); return [{x:a.x,y:a.y,k:'e'},{x:a.x,y:series.priceToCoordinate(d.s),k:'s'},{x:a.x,y:b.y,k:'t'},{x:b.x,y:a.y,k:'w'}] }
   const a = px(d.a), b = px(d.b), H = [{...a,tx:'a',py:'a'},{...b,tx:'b',py:'b'}];
   if (d.type === 'zone' || d.type === 'circle') H.push({x:a.x,y:b.y,tx:'a',py:'b'},{x:b.x,y:a.y,tx:'b',py:'a'});
   return H;
@@ -358,7 +373,7 @@ function hit(x, y, touch){
       const dx = b.x-a.x, dy = b.y-a.y, u = Math.max(0,Math.min(1,((x-a.x)*dx+(y-a.y)*dy)/(dx*dx+dy*dy || 1)));
       if (Math.hypot(a.x+u*dx-x, a.y+u*dy-y) < m) return {d};
     } else {
-      const [l, r] = sides(d, a, b), t = Math.min(a.y,b.y), e = Math.max(a.y,b.y);
+      const [l, r] = sides(d, a, b), ys = [a.y, b.y, ...(d.type === 'trade' ? [series.priceToCoordinate(d.s)] : [])], t = Math.min(...ys), e = Math.max(...ys);
       if (x > l-m && x < r+m && y > t-m && y < e+m){
         const edge = x < l+m || x > r-m || y < t+m || y > e-m;
         // dentro de una zona sin seleccionar se puede seguir moviendo el gráfico; un toque la selecciona
@@ -368,7 +383,7 @@ function hit(x, y, touch){
   }
   return null;
 }
-function grab(x, y, touch){ const h = hit(x, y, touch); if (h?.d.lock) h.soft = true; return h } // lo bloqueado se selecciona, no se mueve
+function grab(x, y, touch){ const h = hit(x, y, touch); if (h?.d.lock || h?.d.fin) h.soft = true; return h } // lo bloqueado se selecciona, no se mueve
 const freeze = f => chart.applyOptions({handleScroll:!f, handleScale:!f});
 /* ---------- Avisos: el precio toca una zona o una línea horizontal ---------- */
 let cloud = null; let alerts = store.get('avisos', false) && 'Notification' in self && Notification.permission === 'granted';
@@ -424,10 +439,10 @@ async function setAlerts(on){
 }
 
 function setTool(t, tpl = null){ tplNow = tpl; snapped = null; if (t){ panel(false); lookPanel(false) } tool = t; draft = null; if (t){ sel = null; if (hidden) hidden = false } freeze(!!t); $('wrap').classList.toggle('draw', !!t); $('wrap').classList.remove('hit'); ui();
-  if (t) say(t === 'text' ? 'Toca dónde quieres el texto' : t === 'arrow' ? 'Arrastra de donde empieza a donde apunta' : t === 'circle' ? 'Arrastra para hacer el círculo del tamaño que quieras' : t === 'hline' ? 'Toca el precio donde quieres la línea' : t === 'zone' ? 'Arrastra de una esquina a la otra' : 'Arrastra del inicio al final de la línea') }
+  if (t) say(t === 'trade' ? 'Toca el precio donde vas a entrar' : t === 'text' ? 'Toca dónde quieres el texto' : t === 'arrow' ? 'Arrastra de donde empieza a donde apunta' : t === 'circle' ? 'Arrastra para hacer el círculo del tamaño que quieras' : t === 'hline' ? 'Toca el precio donde quieres la línea' : t === 'zone' ? 'Arrastra de una esquina a la otra' : 'Arrastra del inicio al final de la línea') }
 const pos = e => { const r = $('wrap').getBoundingClientRect(); return {x:e.clientX-r.left, y:e.clientY-r.top} };
 const inPlot = q => { const P = plot(); return q.x >= 0 && q.y >= 0 && q.x < P.w && q.y < P.h };
-function finish(){ const d = draft; if (d.type === 'text' && !d.name) d.name = 'Texto'; setTool(''); $('msg').hidden = true; commit(copy(items)); items.push(d); sel = d.id; save();
+function finish(){ const d = draft; if (d.type === 'text' && !d.name) d.name = 'Texto'; if (d.type === 'trade') newTrade(d); setTool(''); $('msg').hidden = true; commit(copy(items)); items.push(d); sel = d.id; save();
   if (d.type === 'text' && d.name === 'Texto'){ if (sub !== 't') setSub('t'); setTimeout(() => { if (sel === d.id){ $('name').focus(); $('name').select() } }, 60) } }
 
 let tap = null, active = null;
@@ -437,7 +452,7 @@ $('wrap').addEventListener('pointerdown', e => {
   if (tool){
     active = e.pointerId; const p = magnet(q, e.pointerType !== 'mouse', tool);
     if (draft){ draft.b = p; draft.second = true }
-    else { draft = {id:Date.now().toString(36)+Math.random().toString(36).slice(2,6), type:tool, color:tplNow?.color || color, name:tplNow?.name || '', ...(tplNow?.pos ? {pos:tplNow.pos} : !tplNow && tool === 'circle' ? {pos:1} : {}), ...(tplNow?.size ? {size:tplNow.size} : {}), ...(tplNow?.ext ? {ext:tplNow.ext} : {}), a:p}; if (!ONE[tool]) draft.b = {...p} }
+    else { draft = {id:Date.now().toString(36)+Math.random().toString(36).slice(2,6), type:tool, color:tplNow?.color || color, name:tplNow?.name || '', ...(tplNow?.pos ? {pos:tplNow.pos} : !tplNow && tool === 'circle' ? {pos:1} : {}), ...(tplNow?.size ? {size:tplNow.size} : {}), ...(tplNow?.ext ? {ext:tplNow.ext} : {}), a:p}; if (!ONE[tool] && tool !== 'trade') draft.b = {...p} }
     tap = q; dirty = true; return;
   }
   const h = grab(q.x,q.y,e.pointerType !== 'mouse');
@@ -452,9 +467,10 @@ addEventListener('pointermove', e => {
     if (drag){
       if (!drag.moved && Math.hypot(q.x-drag.q.x,q.y-drag.q.y) < 4) return; drag.moved = true;
       const d = items.find(i => i.id === drag.d0.id), o = drag.d0;
-      if (drag.h){ const p = magnet(q, touch, d.type); d[drag.h.tx].t = p.t; d[drag.h.py].p = p.p }
+      if (drag.h?.k) moveTrade(d, o, drag.h.k, drag.h.k === 'w' ? pt(q.x, q.y) : magnet(q, touch, d.type));
+      else if (drag.h){ const p = magnet(q, touch, d.type); d[drag.h.tx].t = p.t; d[drag.h.py].p = p.p }
       else if (d.type === 'hline'){ const p = magnet(q, touch), c = px(o.a); d.a = snapped ? p : pt(c.x, c.y+q.y-drag.q.y) }
-      else for (const k of ['a','b']) if (o[k]){ const c = px(o[k]); d[k] = pt(c.x+q.x-drag.q.x, c.y+q.y-drag.q.y) }
+      else for (const k of ['a','b']) if (o[k]){ const c = px(o[k]); d[k] = pt(c.x+q.x-drag.q.x, c.y+q.y-drag.q.y); if (k === 'b' && o.s) d.s = series.coordinateToPrice(series.priceToCoordinate(o.s)+q.y-drag.q.y) }
       dirty = true; return;
     }
   }
@@ -468,7 +484,7 @@ function up(e){
     if (e.type === 'pointercancel'){ if (drag){ items = drag.before; drag = null; freeze(false) } draft = null; dirty = true; return }
     if (draft){
       const far = Math.hypot(q.x-tap.x,q.y-tap.y) > 6;
-      if (ONE[draft.type] || far || draft.second){ delete draft.second; finish() } else say('Ahora marca el segundo punto');
+      if (ONE[draft.type] || draft.type === 'trade' || far || draft.second){ delete draft.second; finish() } else say('Ahora marca el segundo punto');
     } else if (drag){ freeze(false); const m = drag; drag = null; if (m.moved) commit(m.before); else ui() }
   } else if (tap && !tool && e.type === 'pointerup' && Math.hypot(q.x-tap.x,q.y-tap.y) < 6){ sel = tap.id; ui() }
   tap = null;
@@ -480,7 +496,7 @@ function paintTfs(){ for (const b of $('tfs').children) b.setAttribute('aria-pre
 $('tfs').innerHTML = TFS.map((t,i) => `<button data-tf="${t[0]}" aria-label="${t[1]}">${SHORT[i]}</button>`).join('');
 $('tfs').onclick = e => { const b = e.target.closest('button'); if (b && b.dataset.tf !== tf[0]){ if (draft) setTool(''); open(TFS.find(t => t[0] === b.dataset.tf)) } };
 let sub = '';
-function setSub(v){ sub = sub === v ? '' : v; $('e1').hidden = sub !== 'c'; $('e2').hidden = sub !== 't'; $('e3').hidden = sub !== 'x'; $('ex').setAttribute('aria-expanded', sub === 'x'); $('ec').setAttribute('aria-expanded', sub === 'c'); $('et').setAttribute('aria-expanded', sub === 't') }
+function setSub(v){ sub = sub === v ? '' : v; for (const [k, e, b] of [['c','e1','ec'],['t','e2','et'],['x','e3','ex'],['r','e4','er'],['p','e5','ep']]){ $(e).hidden = sub !== k; $(b).setAttribute('aria-expanded', sub === k) } }
 $('pos').innerHTML = Array.from({length:9}, (_, i) => `<button data-p="${i}" aria-label="${['Arriba','En medio','Abajo'][Math.floor(i/3)]} ${['izquierda','centro','derecha'][i%3]}"><i></i></button>`).join('');
 $('sws').innerHTML = COLORS.map((c,i) => `<button class="sw" data-c="${c}" aria-label="Color ${i+1}" style="--c:${c}"><i></i></button>`).join('');
 const tools = [...document.querySelectorAll('[data-tool]')];
@@ -499,6 +515,7 @@ function ui(){
     $('ekp').setAttribute('d', d.lock ? 'M8 11V8a4 4 0 0 1 8 0v3' : 'M8 11V8a4 4 0 0 1 7.5-2'); $('ek').setAttribute('aria-pressed', !!d.lock); $('ek').title = d.lock ? 'Desbloquear' : 'Bloquear'; $('ek').setAttribute('aria-label', $('ek').title);
     for (const b of $('pos').children){ b.hidden = d.type === 'line' && Math.floor(b.dataset.p/3) === 1 || d.type === 'hline' && Math.floor(b.dataset.p/3) === 1; b.setAttribute('aria-pressed', +b.dataset.p === (d.pos || 0)) } }
   else if (sub) setSub(sub);
+  if (d) tradeUi(d);
   if (d){ const t = d.type === 'text'; $('e2').classList.toggle('txt', t); $('name').maxLength = t ? 300 : 40; $('size').hidden = !t; $('pos').hidden = t || d.type === 'arrow'; for (const b of $('size').children) b.setAttribute('aria-pressed', +b.dataset.s === (d.size || 0)) }
   $('mag').setAttribute('aria-pressed', mag);
   $('alb').setAttribute('aria-pressed', alerts);
@@ -519,14 +536,14 @@ function list(){
   $('list').replaceChildren(...[...items].reverse().map(d => {
     const li = document.createElement('li'), b = document.createElement('button'), x = document.createElement('button'), n = document.createElement('b'), v = document.createElement('span'), t = d.name || KIND[d.type];
     b.className = 'pick'; b.dataset.id = d.id; b.style.setProperty('--c', d.color); b.setAttribute('aria-current', d.id === sel);
-    n.textContent = t; v.textContent = (d.lock ? 'Bloqueado, ' : '')+(d.name ? KIND[d.type]+', ' : '')+(d.b ? money(Math.min(d.a.p,d.b.p))+' a '+money(Math.max(d.a.p,d.b.p)) : money(d.a.p));
+    n.textContent = t; v.textContent = (d.lock ? 'Bloqueado, ' : '')+(d.name ? KIND[d.type]+', ' : '')+(d.type === 'trade' ? (d.fin ? (d.fin.r === 'g' ? 'Ganada' : 'Perdida') : d.b.p > d.a.p ? 'Compra' : 'Venta')+' en '+money(d.a.p) : d.b ? money(Math.min(d.a.p,d.b.p))+' a '+money(Math.max(d.a.p,d.b.p)) : money(d.a.p));
     b.append(document.createElement('i'), n, v); b.onclick = () => goTo(d.id);
     x.textContent = 'Borrar'; x.setAttribute('aria-label', 'Borrar '+t); x.style.alignSelf = 'center'; x.onclick = () => { sel = d.id; del() };
     li.append(b, x); return li }));
 }
 function goTo(id){
   const d = items.find(i => i.id === id); setTool(''); hidden = false; sel = id; panel(false); ui(); if (!d || !bars.length) return;
-  focus = d.b ? [d.a.p,d.b.p] : [d.a.p]; series.priceScale().applyOptions({autoScale:true});
+  focus = d.b ? [d.a.p,d.b.p,...(d.s ? [d.s] : [])] : [d.a.p]; series.priceScale().applyOptions({autoScale:true});
   const v = ts.getVisibleLogicalRange();
   if (d.type !== 'hline' && v){
     const e = d.b || d.a, a = timeToIdx(Math.min(d.a.t,e.t)), b = timeToIdx(Math.max(d.a.t,e.t)), w = v.to-v.from;
@@ -590,7 +607,7 @@ addEventListener('keydown', e => {
   if (e.target.matches('input,textarea') || document.querySelector('dialog[open]') || !$('diary').hidden) return; const k = e.key.toLowerCase();
   if (e.ctrlKey || e.metaKey){ if (k === 'z'){ e.preventDefault(); e.shiftKey ? step(future,past) : step(past,future) } else if (k === 'y'){ e.preventDefault(); step(future,past) } return }
   if (k === 'escape'){ panel(false); lookPanel(false); sel = null; setTool('') } else if (k === 'delete' || k === 'backspace') del();
-  else if (k === 'z') setTool('zone'); else if (k === 'l') setTool('line'); else if (k === 'h') setTool('hline'); else if (k === 'a') setTool('arrow'); else if (k === 'c') setTool('circle'); else if (k === 't'){ e.preventDefault(); setTool('text') } else if (k === 'm') $('mag').click();
+  else if (k === 'z') setTool('zone'); else if (k === 'l') setTool('line'); else if (k === 'h') setTool('hline'); else if (k === 'a') setTool('arrow'); else if (k === 'o') setTool('trade'); else if (k === 'c') setTool('circle'); else if (k === 't'){ e.preventDefault(); setTool('text') } else if (k === 'm') $('mag').click();
 });
 /* ---------- Pasar dibujos entre dispositivos ---------- */
 $('pass').onclick = () => { setTool(''); panel(false); $('code').value = JSON.stringify(items); $('dm').textContent = items.length+' dibujos en este dispositivo'; $('dlg').showModal() };
@@ -603,7 +620,9 @@ function cleanItem(d){
   const base = {id:d.id, type:d.type, color:d.color, name:String(d.name || '').slice(0, d.type === 'text' ? 300 : 40), ...(Number.isInteger(d.pos) && d.pos > 0 && d.pos < 9 ? {pos:d.pos} : {}), ...(d.type === 'text' && [1,2].includes(d.size) ? {size:d.size} : {}), ...(d.type === 'zone' && [1,2,3].includes(d.ext) ? {ext:d.ext} : {})};
   if (d.id.startsWith('t_')) return base; // plantilla: solo estilo
   if (!okPt(d.a) || !ONE[d.type] && !okPt(d.b)) return null;
-  return {...base, ...(d.lock === true ? {lock:true} : {}), ...(d.mute === true ? {mute:true} : {}), a:{t:d.a.t,p:d.a.p}, ...(ONE[d.type] ? {} : {b:{t:d.b.t,p:d.b.p}})};
+  if (d.type === 'trade' && !((d.s-d.a.p)*(d.b.p-d.a.p) < 0)) return null;
+  const f = d.type === 'trade' && d.fin && cleanRes(d.fin.r) && {r:d.fin.r, g:cleanUsd(d.fin.g), k:cleanUsd(d.fin.k), q:+d.fin.q || 0, n:[0,1,2].includes(d.fin.n) ? d.fin.n : 0};
+  return {...base, ...(d.lock === true ? {lock:true} : {}), ...(d.mute === true ? {mute:true} : {}), a:{t:d.a.t,p:d.a.p}, ...(ONE[d.type] ? {} : {b:{t:d.b.t,p:d.b.p}}), ...(d.type === 'trade' ? {s:d.s, ...(f ? {fin:f} : {})} : {})};
 }
 $('ld').onclick = () => {
   let a; try { a = JSON.parse($('code').value).map(cleanItem) } catch {}
@@ -612,6 +631,137 @@ $('ld').onclick = () => {
   commit(copy(items)); items = [...items.filter(d => !got.has(d.id)), ...got.values()]; sel = null; hidden = false; save();
   $('dlg').close(); say(got.size+' dibujos cargados');
 };
+/* ---------- Cuenta, niveles de riesgo y operaciones ---------- */
+const LEVELS = ['Conservador','Mediano','Extremo'];
+const usd = v => '$'+money(Math.abs(v)), signed = v => (v < 0 ? '−' : '+')+usd(v), cls = v => v > 0 ? 'pos' : v < 0 ? 'neg' : '';
+function num(t){ // acepta 49,500.25 y también 49500,25
+  t = String(t).replace(/[^\d.,]/g,''); if (!t.includes('.') && /,\d{1,2}$/.test(t) && t.split(',').length === 2) t = t.replace(',', '.'); return +t.replace(/,/g,'') || 0 }
+function cleanAcc(o){
+  const n = (v, d, a, b) => Number.isFinite(+v) && +v >= a && +v <= b ? +v : d, L = Array.isArray(o?.niveles) ? o.niveles : [];
+  return {v:1, banco:n(o?.banco,1000,1,1e9), lote:n(o?.lote,1,1e-6,1e6), paso:n(o?.paso,.01,1e-6,1e3), nivel:[0,1,2].includes(o?.nivel) ? o.nivel : 0, niveles:[1,2,5].map((d,i) => n(L[i],d,.01,100)), meta:n(o?.meta,10,.1,1e4), dia:n(o?.dia,5,.1,100), total:n(o?.total,10,.1,100), mod:n(o?.mod,0,0,1e15)};
+}
+let acc = cleanAcc(store.get('cuenta', null));
+function setAcc(o){ acc = cleanAcc({...acc, ...o, mod:Date.now()}); store.set('cuenta', acc); dirty = true; later() }
+const amt = n => n.monto > 0 ? n.res === 'g' ? n.monto : n.res === 'p' ? -n.monto : 0 : 0;
+const bank = () => acc.banco+live().reduce((s,n) => s+amt(n), 0);
+// cuánto arriesgas define el tamaño: pérdida permitida entre la distancia al stop
+function plan(d, n = acc.nivel){
+  const dist = Math.abs(d.a.p-d.s), rr = Math.abs(d.b.p-d.a.p)/dist; if (d.fin) return {risk:d.fin.k, gain:d.fin.g, q:d.fin.q, n:d.fin.n, rr};
+  // el broker solo acepta múltiplos del lote mínimo: se redondea hacia abajo y los dólares salen del lote real
+  const max = Math.max(0, bank())*acc.niveles[n]/100, one = dist*acc.lote, k = Math.floor(max/one/acc.paso+.005), q = max ? Math.max(1, k)*acc.paso*acc.lote : 0;
+  return {risk:q*dist, gain:q*dist*rr, q, n, rr, max, over:max > 0 && k < 1};
+}
+const lots = q => { const l = Math.round(q/acc.lote*1e6)/1e6; return l.toLocaleString('es-MX', {maximumFractionDigits:6})+(l === 1 ? ' lote' : ' lotes') };
+function newTrade(d){ // tamaño inicial según lo que se ve en pantalla: objetivo al doble del stop
+  const P = plot(), c = px(d.a), h = P.h*.11, w = P.w*.4, x = Math.min(c.x, P.w-w-10); d.name = ''; delete d.pos;
+  d.a = {t:pt(x, c.y).t, p:d.a.p}; d.b = {t:pt(x+w, c.y).t, p:series.coordinateToPrice(c.y-2*h)}; d.s = series.coordinateToPrice(c.y+h);
+}
+function moveTrade(d, o, k, p){
+  const e = o.a.p;
+  if (k === 'e'){ d.a.t = Math.min(p.t, o.b.t-tf[2]); if ((p.p-o.s)*(p.p-o.b.p) < 0) d.a.p = p.p }
+  else if (k === 'w') d.b.t = Math.max(p.t, o.a.t+tf[2]);
+  else if (p.p === e) return;
+  else if (k === 's'){ d.s = p.p; d.b.p = e+Math.abs(o.b.p-e)*(p.p < e ? 1 : -1) } // al cruzar la entrada cambia entre compra y venta
+  else { d.b.p = p.p; d.s = e+Math.abs(o.s-e)*(p.p > e ? -1 : 1) }
+}
+function tradeUi(d){
+  const t = d.type === 'trade', open = t && !d.fin; for (const k of ['ep','ef','er']) $(k).hidden = !open;
+  $('ec').hidden = $('et').hidden = $('es').hidden = t; if (t) $('ex').hidden = true; $('ek').hidden = t && !open; $('ef').disabled = !!d.lock; $('ep').disabled = !!d.lock;
+  if (sub && (t ? !open || 'ctx'.includes(sub) : 'rp'.includes(sub))) setSub(sub);
+  if (!open) return; const p = plan(d), [g1, p1] = $('e4').children;
+  g1.textContent = 'Tocó objetivo '+signed(p.gain); p1.textContent = 'Tocó stop '+signed(-p.risk);
+  if (!$('e5').contains(document.activeElement)){ $('p-e').value = money(d.a.p); $('p-s').value = money(d.s); $('p-t').value = money(d.b.p) }
+}
+$('ep').onclick = () => setSub('p'); $('er').onclick = () => { ui(); setSub('r') };
+$('ef').onclick = () => change(d => { const e = d.a.p; d.b.p = 2*e-d.b.p; d.s = 2*e-d.s });
+$('p-ok').onclick = () => {
+  const [e, s, t] = ['p-e','p-s','p-t'].map(k => num($(k).value)); if (!(e > 0 && s > 0 && t > 0)) return say('Escribe los tres precios');
+  if (!((s-e)*(t-e) < 0)) return say('El stop y el objetivo deben quedar en lados contrarios de la entrada');
+  document.activeElement?.blur(); change(d => { d.a.p = e; d.s = s; d.b.p = t }); setSub('p');
+};
+let closing = false;
+$('e4').onclick = async e => { // cierra la operación: congela sus números y crea la nota con la captura
+  const r = e.target.closest('button')?.dataset.r, d = items.find(i => i.id === sel); if (!r || !d || closing) return; closing = true;
+  try { await ready; if (!base) return say('Este navegador no permite guardar notas');
+    const p = plan(d); if (!(p.risk > 0)) return say('Tu banco está en cero. Revísalo en Day trading, Riesgo');
+    change(d => d.fin = {r, g:cleanUsd(p.gain), k:cleanUsd(p.risk), q:p.q, n:p.n});
+    if (await snap({res:r, monto:cleanUsd(r === 'g' ? p.gain : p.risk), riesgo:cleanUsd(p.risk)}) !== true) step(past, future);
+  } finally { closing = false }
+};
+
+/* Partes de Day trading: diario, estadísticas y riesgo */
+let part = 'd', month = null;
+const typing = () => !!document.activeElement?.matches('textarea,.amt input,#vr input');
+function setView(v){ part = v; for (const b of $('vt').children) b.setAttribute('aria-pressed', b.dataset.v === v); $('vd').hidden = $('q').hidden = $('add').hidden = v !== 'd'; $('ve').hidden = v !== 'e'; $('vr').hidden = v !== 'r'; $('diary').scrollTop = 0; draw() }
+$('vt').onclick = e => { const b = e.target.closest('button'); if (b){ if (b.dataset.v === 'e') month = null; if (b.dataset.v === 'd'){ $('q').value = ''; shown = 40 } setView(b.dataset.v) } };
+function stats(){
+  const t = live().filter(n => cleanRes(n.res)).sort((a,b) => a.at-b.at), m = t.filter(n => amt(n)), W = t.filter(n => n.res === 'g'), sum = a => a.reduce((s,n) => s+Math.abs(amt(n)), 0);
+  const mw = m.filter(n => amt(n) > 0), ml = m.filter(n => amt(n) < 0), gp = sum(mw), gl = sum(ml), days = new Map(), tfsm = new Map(), pts = [{v:acc.banco}];
+  for (const n of t){ const k = dayKey(n.at), d = days.get(k) || {s:0, c:0}; d.s += amt(n); d.c++; days.set(k, d); const f = tfsm.get(n.tf) || {s:0, c:0, w:0}; f.s += amt(n); f.c++; if (n.res === 'g') f.w++; tfsm.set(n.tf, f) }
+  let peak = acc.banco, dd = 0; for (const n of m){ const v = pts[pts.length-1].v+amt(n); pts.push({v, n}); peak = Math.max(peak, v); dd = Math.max(dd, peak-v) }
+  let run = 0; for (let i = t.length-1; i >= 0 && t[i].res === t[t.length-1].res; i--) run++;
+  const ds = [...days.values()].map(d => d.s);
+  return {t, m, wr:t.length ? W.length/t.length*100 : 0, pf:gl ? gp/gl : null, gp, aw:mw.length ? gp/mw.length : 0, al:ml.length ? gl/ml.length : 0, days, tfsm, pts, dd, run, last:t[t.length-1]?.res, best:Math.max(0, ...ds), worst:Math.min(0, ...ds), today:days.get(dayKey(Date.now()))?.s || 0};
+}
+const pct = v => (Math.round(v*10)/10).toLocaleString('es-MX')+'%';
+function drawStats(){
+  const S = stats(), now = S.pts[S.pts.length-1].v, net = now-acc.banco, no = S.t.length-S.m.length;
+  const kp = [['Win rate', S.t.length ? pct(S.wr) : '–'], ['Operaciones', S.t.length], ['Factor de ganancia', S.pf === null ? '–' : S.pf.toFixed(2)], ['Ganancia / pérdida media', S.aw && S.al ? (S.aw/S.al).toFixed(2) : '–'],
+    ['Ganancia media', S.aw ? signed(S.aw) : '–', 1], ['Pérdida media', S.al ? signed(-S.al) : '–', -1], ['Mejor día', S.best ? signed(S.best) : '–', 1], ['Peor día', S.worst ? signed(S.worst) : '–', -1],
+    ['Racha actual', S.run ? S.run+(S.last === 'g' ? (S.run === 1 ? ' ganada' : ' ganadas') : (S.run === 1 ? ' perdida' : ' perdidas')) : '–'], ['Mayor caída', S.dd ? signed(-S.dd) : '–', -1]];
+  const bar = (name, val, max, text, kind) => `<div class="lm ${val >= max ? kind : ''}"><p><span>${name}</span><span>${text}</span></p><i><b style="width:${Math.max(0, Math.min(100, val/max*100))}%"></b></i></div>`;
+  const meta = acc.banco*acc.meta/100, dia = acc.banco*acc.dia/100, tot = acc.banco*acc.total/100, L = Math.max(0, -S.today), D = Math.max(0, -net);
+  $('ve').innerHTML = `<p class="sub">Banco actual</p><p class="bk">${now < 0 ? '−' : ''}${usd(now)}</p><p class="${cls(net)}">${net ? signed(net)+' ('+(net < 0 ? '−' : '+')+pct(Math.abs(net)/acc.banco*100)+')' : 'Sin cambios todavía'}</p>
+${S.m.length ? '<div id="eq"></div>' : `<p class="nada">Aquí verás crecer tu banco. Marca tus notas como ganadas o perdidas y escribe el monto, o cierra una operación desde el gráfico.</p>`}
+${no ? `<p class="sub">${no === 1 ? 'Hay 1 nota marcada sin monto. Cuenta' : 'Hay '+no+' notas marcadas sin monto. Cuentan'} para el win rate, pero no para el banco.</p>` : ''}
+<dl class="kp">${kp.map(([a,b,c]) => `<div><dt>${a}</dt><dd class="${b === '–' ? '' : cls(c || 0)}">${b}</dd></div>`).join('')}</dl>
+<h3>Reglas de tu cuenta</h3>${bar('Meta de ganancia', net, meta, usd(Math.max(0,net))+' de '+usd(meta)+(net >= meta ? ', lograda' : ''), 'ok')}${bar('Pérdida de hoy', L, dia, usd(L)+' de '+usd(dia)+(L >= dia ? ', límite alcanzado' : ''), 'bad')}${bar('Pérdida total', D, tot, usd(D)+' de '+usd(tot)+(D >= tot ? ', límite alcanzado' : ''), 'bad')}
+<div id="cal"></div>
+${S.tfsm.size ? `<h3>Por temporalidad</h3><div>${TFS.filter(f => S.tfsm.has(f[0])).map(f => { const v = S.tfsm.get(f[0]); return `<div class="tr"><span>${f[1]}</span><span>${v.c} op.</span><span>${pct(v.w/v.c*100)}</span><span class="${cls(v.s)}">${v.s ? signed(v.s) : '$0.00'}</span></div>` }).join('')}</div>` : ''}`;
+  drawCal(S.days); if (S.m.length) drawEq(S.pts);
+}
+function drawEq(pts){
+  const box = $('eq'), W = box.clientWidth, H = W > 600 ? 260 : 210, vs = pts.map(p => p.v), lo0 = Math.min(...vs), hi0 = Math.max(...vs), pad = (hi0-lo0)*.12 || 1, lo = lo0-pad, hi = hi0+pad, R = 70, B = 8;
+  const X = i => 5+i*(W-R-10)/(pts.length-1), Y = v => B+(hi-v)/(hi-lo)*(H-2*B), path = pts.map((p,i) => (i ? 'L' : 'M')+X(i).toFixed(1)+' '+Y(p.v).toFixed(1)).join(''), e = pts.length-1, y0 = Y(pts[0].v), y1 = Y(pts[e].v);
+  const tag = (y, v, b) => `<text x="${W-R+6}" y="${Math.max(11, Math.min(H-3, y+4)).toFixed(1)}"${b ? ' style="fill:var(--ink);font-weight:650"' : ''}>${short(v)}</text>`;
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Tu banco después de cada operación"><path d="M5 ${y0}H${W-R}" stroke="var(--dim)" stroke-dasharray="2 5" stroke-linecap="round"/><path d="${path}L${X(e)} ${y0}L5 ${y0}Z" fill="var(--ink)" opacity=".07"/><path d="${path}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${X(e)}" cy="${y1}" r="4.5" fill="var(--ink)" stroke="var(--bg)" stroke-width="2"/>${Math.abs(y0-y1) > 16 ? tag(y0, pts[0].v) : ''}${tag(y1, pts[e].v, 1)}<path id="eqx" stroke="var(--dim)"/><circle id="eqc" r="5" fill="var(--ink)" stroke="var(--bg)" stroke-width="2" visibility="hidden"/></svg><div id="tip" hidden></div>`;
+  const off = () => { $('tip').hidden = true; $('eqx').setAttribute('d',''); $('eqc').setAttribute('visibility','hidden') };
+  box.onpointermove = box.onpointerdown = ev => {
+    const i = Math.max(0, Math.min(e, Math.round((ev.clientX-box.getBoundingClientRect().left-5)/((W-R-10)/e)))), p = pts[i], T = $('tip');
+    T.textContent = p.n ? usd(p.v)+'  '+signed(amt(p.n))+'  '+new Date(p.n.at).toLocaleDateString('es-MX', {day:'numeric', month:'short'}) : 'Inicio '+usd(p.v); T.hidden = false;
+    T.style.left = Math.max(0, Math.min(W-T.offsetWidth, X(i)-T.offsetWidth/2))+'px'; $('eqx').setAttribute('d', `M${X(i)} ${B}V${H-B}`); $('eqc').setAttribute('cx', X(i)); $('eqc').setAttribute('cy', Y(p.v)); $('eqc').setAttribute('visibility','visible') };
+  box.onpointerleave = ev => { if (ev.pointerType === 'mouse') off() }; // con el dedo, el detalle se queda
+}
+const short = v => (v < 0 ? '−' : '')+'$'+(Math.abs(v) >= 1e5 ? (Math.abs(v)/1e3).toLocaleString('es-MX', {maximumFractionDigits:0})+'k' : Math.abs(v) >= 1e4 ? (Math.abs(v)/1e3).toLocaleString('es-MX', {maximumFractionDigits:1})+'k' : Math.abs(v).toLocaleString('es-MX', {maximumFractionDigits:Math.abs(v) < 10 ? 1 : 0}));
+function drawCal(days){
+  const now = new Date(); month ||= new Date(now.getFullYear(), now.getMonth(), 1); const y = month.getFullYear(), m = month.getMonth(), n = new Date(y, m+1, 0).getDate(), lead = (month.getDay()+6)%7;
+  let html = 'Lun Mar Mié Jue Vie Sáb Dom'.split(' ').map(d => `<small>${d}</small>`).join('')+'<small class="w">Semana</small>', total = 0, week = 0, wc = 0;
+  for (let i = 0; i < Math.ceil((lead+n)/7)*7; i++){
+    const d = i-lead+1; if (d < 1 || d > n) html += '<div></div>';
+    else { const k = y+'-'+two(m+1)+'-'+two(d), v = days.get(k), t = k === dayKey(now) ? ' hoy' : '';
+      if (v){ total += v.s; week += v.s; wc += v.c } const s = v && (v.s ? (v.s > 0 ? '+' : '')+short(v.s) : '$0');
+      html += v ? `<button data-k="${k}" class="d ${v.s > 0 ? 'g' : v.s < 0 ? 'p' : ''}${t}" aria-label="${d}: ${s}, ${v.c} ${v.c === 1 ? 'operación' : 'operaciones'}"><span>${d}</span><b>${s}</b><span>${v.c} op.</span></button>` : `<div class="d${t}"><span>${d}</span></div>` }
+    if (i%7 === 6){ html += `<div class="w d"><span>${wc ? wc+' op.' : ''}</span><b class="${cls(week)}">${wc ? (week > 0 ? '+' : '')+short(week) : ''}</b></div>`; week = wc = 0 }
+  }
+  const name = month.toLocaleDateString('es-MX', {month:'long', year:'numeric'}), b = (id, l, p) => `<button id="${id}" aria-label="${l}"><svg viewBox="0 0 24 24"><path d="${p}"/></svg></button>`;
+  $('cal').innerHTML = `<div class="ch"><h3>${name[0].toUpperCase()+name.slice(1)}</h3><b class="${cls(total)}">${total ? signed(total) : ''}</b>${b('cal-p','Mes anterior','m15 5-7 7 7 7')}${b('cal-n','Mes siguiente','m9 5 7 7-7 7')}</div><div class="cal">${html}</div>`;
+  $('cal-p').onclick = () => { month = new Date(y, m-1, 1); drawCal(days) }; $('cal-n').onclick = () => { month = new Date(y, m+1, 1); drawCal(days) };
+  $('cal').querySelector('.cal').onclick = e => { const k = e.target.closest('button')?.dataset.k; if (!k) return; const [a,c,d] = k.split('-'); $('q').value = longDay(new Date(a, c-1, d).getTime()); shown = 40; setView('d') };
+}
+function drawRisk(){
+  if ($('vr').contains(document.activeElement) && document.activeElement.matches('input')) return;
+  const B = bank(), S = stats(), op = items.find(i => i.id === sel && i.type === 'trade' && !i.fin) || [...items].reverse().find(i => i.type === 'trade' && !i.fin), left = acc.banco*acc.dia/100+Math.min(0, S.today);
+  $('r-banco').value = money(acc.banco); for (const k of ['meta','dia','total','lote','paso']) $('r-'+k).value = acc[k];
+  $('r-now').textContent = 'Hoy tienes '+(B < 0 ? '−' : '')+usd(B)+' con los resultados de tu diario';
+  $('lvls').innerHTML = LEVELS.map((l,i) => { const r = Math.max(0,B)*acc.niveles[i]/100, p = op && plan(op, i);
+    return `<div class="lvl"><button data-i="${i}" aria-pressed="${i === acc.nivel}"><b>${l}</b><span>${p ? `Pierdes ${usd(p.risk)} o ganas ${usd(p.gain)}, con ${lots(p.q)}${p.over ? '. <b class="neg" style="font-size:14px">Es el lote mínimo y pasa de los '+usd(p.max)+' de este nivel</b>' : ''}` : 'Arriesgas '+usd(r)+' por operación'}. Con 5 pérdidas seguidas quedarías en ${usd(Math.max(0,B)*(1-acc.niveles[i]/100)**5)}${(p ? p.risk : r) > left+.005 ? '. <b class="neg" style="font-size:14px">Pasa tu límite de hoy</b>' : ''}</span></button><input data-i="${i}" inputmode="decimal" autocomplete="off" aria-label="Porcentaje de ${l}" value="${acc.niveles[i]}"><b>%</b></div>` }).join('');
+  $('r-op').textContent = op ? `Calculado con tu ${op.b.p > op.a.p ? 'compra' : 'venta'} en ${money(op.a.p)}. Stop a ${usd(op.a.p-op.s)}, ${Math.round(Math.abs(op.a.p-op.s)*100).toLocaleString('es-MX')} puntos. Posición de ${usd(plan(op).q*op.a.p)}, necesitas apalancamiento de ${B > 0 ? Math.max(1, plan(op).q*op.a.p/B).toFixed(1) : '–'}x.` : 'Pon una operación en el gráfico para ver el lotaje de cada nivel.';
+  $('r-add').textContent = op ? 'Ver en el gráfico' : 'Poner operación en el gráfico'; $('r-add').onclick = async () => { await tab(false); if (op) goTo(op.id); else setTool('trade') };
+}
+$('lvls').onclick = e => { const b = e.target.closest('button'); if (b){ setAcc({nivel:+b.dataset.i}); drawRisk(); say(LEVELS[acc.nivel]+' aplicado a tus operaciones abiertas') } };
+$('vr').onchange = e => { const t = e.target, v = num(t.value); setAcc(t.dataset.i ? {niveles:acc.niveles.map((o,i) => i === +t.dataset.i ? v : o)} : {[t.id.slice(2)]:v}); t.blur(); drawRisk() };
+$('vr').onkeydown = e => { if (e.key === 'Enter' && e.target.matches('input')) e.target.blur() };
+addEventListener('resize', () => { if (part === 'e' && !$('diary').hidden) draw() });
 /* ---------- Day trading: notas y capturas, guardadas en IndexedDB ---------- */
 const el = (tag, o = {}, ...kids) => { const e = Object.assign(document.createElement(tag), o); e.append(...kids); return e };
 let base = null, notes = [], shown = 40, urls = [], dayDrawn = '', cur = null;
@@ -621,32 +771,33 @@ const ready = (async () => {
   base = await idb(q); notes = await idb(base.transaction('notas').objectStore('notas').getAll());
 })().catch(() => say('Este navegador no permite guardar notas'));
 function write(f){ return new Promise((ok, no) => { const t = base.transaction('notas','readwrite'); f(t.objectStore('notas')); t.oncomplete = ok; t.onerror = t.onabort = () => no(t.error) }) }
-async function keep(n){ try { await write(s => s.put(n)); later(); return true } catch { say('No se pudo guardar la nota. Puede faltar espacio en el dispositivo'); return false } }
+async function keep(n){ try { await write(s => s.put(n)); later(); dirty = true; return true } catch { say('No se pudo guardar la nota. Puede faltar espacio en el dispositivo'); return false } }
 const two = n => String(n).padStart(2,'0');
 const dayKey = t => { const d = new Date(t); return d.getFullYear()+'-'+two(d.getMonth()+1)+'-'+two(d.getDate()) };
 const hour = t => { const d = new Date(t); return two(d.getHours())+':'+two(d.getMinutes()) };
 const longDay = t => new Date(t).toLocaleDateString('es-MX', {weekday:'long', day:'numeric', month:'long', year:'numeric'});
 function dayName(t){ const d = new Date(), k = dayKey(t); if (k === dayKey(d)) return 'Hoy'; d.setDate(d.getDate()-1); return k === dayKey(d) ? 'Ayer' : '' }
 const label = id => TFS.find(x => x[0] === id)?.[1] || '';
-const fresh = () => { const at = Date.now(); return {id:at.toString(36)+Math.random().toString(36).slice(2,8), at, mod:at, tf:tf[0], price:bars[bars.length-1]?.close || 0, text:'', img:null, pic:false, res:''} };
+const fresh = () => { const at = Date.now(); return {id:at.toString(36)+Math.random().toString(36).slice(2,8), at, mod:at, tf:tf[0], price:bars[bars.length-1]?.close || 0, text:'', img:null, pic:false, res:'', monto:0, riesgo:0} };
 // resultado de la operación: 'g' ganada, 'p' perdida, '' sin marcar
 const cleanRes = v => v === 'g' || v === 'p' ? v : '';
+const cleanUsd = v => Number.isFinite(+v) && +v > 0 ? Math.min(Math.round(+v*100)/100, 1e9) : 0;
 const RES = [['g','Ganada'],['p','Perdida']];
 const live = () => notes.filter(n => !n.del);
 
-async function snap(){
+async function snap(more){
   await ready; if (!base) return say('Este navegador no permite guardar notas');
   if (!bars.length) return say('Espera a que cargue el gráfico');
   panel(false); lookPanel(false); if (tool) setTool(''); sel = null; ui(); render();
-  const n = fresh(), c = chart.takeScreenshot(), k = c.width/$('chart').clientWidth, h = Math.round(34*k);
+  const n = {...fresh(), ...more}, c = chart.takeScreenshot(), k = c.width/$('chart').clientWidth, h = Math.round(34*k);
   const o = document.createElement('canvas'); o.width = c.width; o.height = c.height+h; const x = o.getContext('2d');
   x.fillStyle = look.bg; x.fillRect(0,0,o.width,o.height); x.drawImage(c,0,h); x.drawImage(cv,0,h,c.width,c.height);
   x.fillStyle = ink(); x.font = `600 ${14*k}px Inter,system-ui,sans-serif`; x.textBaseline = 'middle';
   x.fillText('BTC/USDT   '+label(n.tf)+'   '+money(n.price)+'   '+dayKey(n.at)+' '+hour(n.at), 10*k, h/2, o.width-20*k);
   n.img = await new Promise(r => o.toBlob(r, 'image/jpeg', .9));
-  n.pic = !!n.img; if (!n.img || !await keep(n)) return;
+  n.pic = !!n.img; if (!n.img || !await keep(n)) return false;
   notes.push(n); cur = n; navigator.storage?.persist?.().catch(() => {});
-  $('nx').value = ''; $('nr').replaceChildren(marker(n)); URL.revokeObjectURL($('ni').src); $('ni').src = URL.createObjectURL(n.img); $('nd').showModal();
+  $('nx').value = ''; $('nr').replaceChildren(marker(n)); URL.revokeObjectURL($('ni').src); $('ni').src = URL.createObjectURL(n.img); $('nd').showModal(); return true;
 }
 $('shot').onclick = async () => { if (!$('diary').hidden) await tab(false); snap() };
 $('ns').onclick = async () => { cur.text = $('nx').value.trim(); cur.mod = Date.now(); if (await keep(cur)){ $('nd').close(); say('Nota guardada en Day trading') } };
@@ -659,12 +810,16 @@ function marker(n, after){
   const box = el('div', {className:'res'}), bs = RES.map(([v,t]) => el('button', {textContent:t})); box.setAttribute('role','group'); box.setAttribute('aria-label','Resultado');
   const show = () => bs.forEach((b,i) => b.setAttribute('aria-pressed', n.res === RES[i][0]));
   bs.forEach((b,i) => b.onclick = async () => { const was = n.res || ''; n.res = was === RES[i][0] ? '' : RES[i][0]; n.mod = Date.now(); show(); if (!await keep(n)){ n.res = was; show() } after?.() });
-  box.append(...bs); show(); return box;
+  const cap = el('span'), inp = el('input', {type:'text', inputMode:'decimal', placeholder:'0.00', autocomplete:'off', value:n.monto ? money(n.monto) : ''});
+  const paintAmt = () => cap.textContent = n.res === 'g' ? 'Ganaste $' : n.res === 'p' ? 'Perdiste $' : 'Monto $. Elige ganada o perdida para contarlo';
+  inp.onchange = async () => { n.monto = cleanUsd(num(inp.value)); n.mod = Date.now(); inp.value = n.monto ? money(n.monto) : ''; await keep(n); after?.() };
+  inp.onkeydown = e => { if (e.key === 'Enter') inp.blur() };
+  box.append(...bs); show(); paintAmt(); box.addEventListener('click', paintAmt); return el('div', {className:'mk'}, box, el('label', {className:'amt'}, cap, inp));
 }
 let listed = [];
 function dayInfo(k){
   const a = listed.filter(i => dayKey(i.at) === k), c = a.length, w = a.filter(i => i.res === 'g').length, l = a.filter(i => i.res === 'p').length;
-  return c+(c === 1 ? ' nota' : ' notas')+(w ? ', '+w+(w === 1 ? ' ganada' : ' ganadas') : '')+(l ? ', '+l+(l === 1 ? ' perdida' : ' perdidas') : '');
+  return c+(c === 1 ? ' nota' : ' notas')+(w ? ', '+w+(w === 1 ? ' ganada' : ' ganadas') : '')+(l ? ', '+l+(l === 1 ? ' perdida' : ' perdidas') : '')+(a.some(amt) ? ', '+signed(a.reduce((s,i) => s+amt(i), 0)) : '');
 }
 function card(n){
   const st = el('span', {role:'status'}), box = el('textarea', {value:n.text, placeholder:'¿Qué pasó?', id:'n-'+n.id}); box.setAttribute('aria-label', 'Nota de las '+hour(n.at));
@@ -681,6 +836,7 @@ function card(n){
 }
 const plain = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 function draw(){
+  if (part !== 'd') return void (stale = false, dayDrawn = dayKey(Date.now()), part === 'e' ? drawStats() : drawRisk());
   const old = urls; urls = []; stale = false; dayDrawn = dayKey(Date.now());
   const q = plain($('q').value.trim()), all = live().filter(n => !q || plain(n.text+' '+(n.res === 'g' ? 'ganada ' : n.res === 'p' ? 'perdida ' : '')+label(n.tf)+' '+longDay(n.at)+' '+dayName(n.at)).includes(q)).sort((a,b) => b.at-a.at), out = [];
   listed = all; let k = ''; for (const n of all.slice(0, shown)){
@@ -702,7 +858,7 @@ $('add').onclick = async e => { if (adding) return; adding = true; e.currentTarg
 async function addNote(){ if (!base) return say('Este navegador no permite guardar notas'); const n = fresh(); if (!await keep(n)) return; notes.push(n); $('q').value = ''; draw(); $('n-'+n.id).focus() }
 $('fc').onclick = () => $('full').close();
 // Al pasar la medianoche, lo de hoy pasa a ser de ayer.
-setInterval(() => { if (!$('diary').hidden && (stale || dayDrawn !== dayKey(Date.now())) && document.activeElement?.tagName !== 'TEXTAREA') draw() }, 20000);
+setInterval(() => { if (!$('diary').hidden && (stale || dayDrawn !== dayKey(Date.now())) && !typing()) draw() }, 20000);
 addEventListener('visibilitychange', () => { if (document.hidden && document.activeElement?.tagName === 'TEXTAREA') document.activeElement.onblur?.() });
 
 const toData = b => new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = no; f.readAsDataURL(b) });
@@ -720,7 +876,7 @@ $('file').onchange = async e => {
     const j = JSON.parse(await f.text()); if (j.app !== 'btc-diario' || !Array.isArray(j.notas)) throw 0;
     const got = j.notas.map(n => { if (typeof n.id !== 'string' || !Number.isFinite(n.at)) throw 0; let img = null;
       if (n.img){ const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(n.img); if (!m) throw 0; img = new Blob([Uint8Array.from(atob(m[1]), c => c.charCodeAt(0))], {type:'image/jpeg'}) }
-      return {id:n.id, at:n.at, mod:+n.mod || n.at, tf:String(n.tf), price:+n.price || 0, text:String(n.text || ''), img, pic:!!img, res:cleanRes(n.res)} });
+      return {id:n.id, at:n.at, mod:+n.mod || n.at, tf:String(n.tf), price:+n.price || 0, text:String(n.text || ''), img, pic:!!img, res:cleanRes(n.res), monto:cleanUsd(n.monto), riesgo:cleanUsd(n.riesgo)} });
     // si una nota está en los dos lados, queda la editada más tarde
     const add = got.filter(n => { const o = notes.find(i => i.id === n.id); if (o?.del) n.mod = Date.now(); return !o || o.del || n.mod > o.mod });
     await write(s => add.forEach(n => s.put(n)));
@@ -764,6 +920,7 @@ async function syncNow(){
     let tree = []; try { tree = (await gh(at(`git/trees/${encodeURIComponent(cloud.branch)}?recursive=1`))).tree } catch (e) { if (e.code !== 409) throw e } // 409: repositorio aún vacío
     const files = Object.fromEntries(tree.filter(f => f.type === 'blob').map(f => [f.path, f.sha]));
     await syncDrawings(files); if (me !== cloud) return;
+    await syncAccount(files); if (me !== cloud) return;
     try { await syncPush(files); cloud.pushErr = '' } catch (e) { if (e instanceof Gh) throw e; cloud.pushErr = String(e.name || 'Error')+': '+String(e.message || '').slice(0,120) } pushUi(); if (me !== cloud) return;
     let changed = false; const byId = new Map(notes.map(n => [n.id, n]));
     await pool(Object.keys(files).filter(p => /^notas\/[a-z0-9]+\.json$/i.test(p)), async p => {
@@ -773,7 +930,7 @@ async function syncNow(){
       if (me !== cloud || j.id !== id || !Number.isFinite(j.at) || !Number.isFinite(j.mod)) return;
       const n = byId.get(id);
       if (!n || j.mod > n.mod){
-        const v = {id, at:j.at, mod:j.mod, tf:String(j.tf), price:+j.price || 0, text:String(j.text || ''), pic:!!j.pic, res:cleanRes(j.res), del:!!j.del, img:j.del ? null : n?.img || null};
+        const v = {id, at:j.at, mod:j.mod, tf:String(j.tf), price:+j.price || 0, text:String(j.text || ''), pic:!!j.pic, res:cleanRes(j.res), monto:cleanUsd(j.monto), riesgo:cleanUsd(j.riesgo), del:!!j.del, img:j.del ? null : n?.img || null};
         await write(s => s.put(v)); if (n) Object.assign(n, v); else { notes.push(v); byId.set(id, v) } changed = true;
       }
       cloud.sha[p] = files[p]; cloud.up[id] = Math.max(cloud.up[id] || 0, j.mod);
@@ -781,12 +938,12 @@ async function syncNow(){
     await pool(notes.filter(n => !n.del && n.pic && !n.img && files[`capturas/${n.id}.jpg`]), async n => {
       const b = await readBlob(files[`capturas/${n.id}.jpg`]); n.img = new Blob([b], {type:'image/jpeg'}); await write(s => s.put(n)); changed = true });
     if (me !== cloud) return; saveCloud();
-    if (changed){ if ($('diary').hidden || document.activeElement?.tagName === 'TEXTAREA') stale = true; else draw() }
+    if (changed){ if ($('diary').hidden || typing()) stale = true; else draw() }
     for (const n of [...notes]){
       const p = `notas/${n.id}.json`, i = `capturas/${n.id}.jpg`, m = n.mod;
       if (!n.del && n.img && !files[i]) await putFile(files, i, n.img);
       if (m > (cloud.up[n.id] || 0) || !files[p]){
-        await putFile(files, p, asJson({id:n.id, at:n.at, mod:m, tf:n.tf, price:n.price, text:n.text, pic:!!(n.pic || n.img), res:cleanRes(n.res), del:!!n.del}));
+        await putFile(files, p, asJson({id:n.id, at:n.at, mod:m, tf:n.tf, price:n.price, text:n.text, pic:!!(n.pic || n.img), res:cleanRes(n.res), monto:cleanUsd(n.monto), riesgo:cleanUsd(n.riesgo), del:!!n.del}));
         if (me !== cloud) return; cloud.sha[p] = files[p]; cloud.up[n.id] = m; saveCloud();
       }
       if (n.del && files[i]){ await gh(at('contents/'+i), {method:'DELETE', body:{message:'Borrar', sha:files[i]}}); delete files[i] }
@@ -812,6 +969,15 @@ async function syncPush(files){
   const j = sub.toJSON(), mine = {endpoint:j.endpoint, keys:{p256dh:j.keys.p256dh, auth:j.keys.auth}};
   if (JSON.stringify(v.subs[dev]) !== JSON.stringify(mine)){ v.subs[dev] = mine; await putFile(files, p, asJson(v)) }
   cloud.push = j.endpoint; cloud.pushSha = files[p];
+}
+async function syncAccount(files){ // cuenta.json: banco, niveles y reglas; gana el cambio más reciente
+  const p = 'cuenta.json';
+  if (files[p] && files[p] !== cloud.sha[p]){
+    const o = cleanAcc(JSON.parse(await (await readBlob(files[p])).text()));
+    if (o.mod > acc.mod){ acc = o; store.set('cuenta', acc); dirty = true; if ($('diary').hidden || typing()) stale = true; else draw() }
+    cloud.sha[p] = files[p]; cloud.acc = o.mod;
+  }
+  if (acc.mod > (cloud.acc || 0) || acc.mod && !files[p]){ const m = acc.mod; await putFile(files, p, asJson(acc)); cloud.sha[p] = files[p]; cloud.acc = m }
 }
 async function syncDrawings(files){
   const p = 'dibujos.json'; let theirs = null;
