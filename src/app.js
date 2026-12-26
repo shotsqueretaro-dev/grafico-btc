@@ -1037,8 +1037,8 @@ function joinPics(v, o){ // une las capturas de dos versiones de la misma nota; 
 let post = store.get('post', null), curK = '0'; // post abierto: las siguientes capturas se le agregan
 const postNote = () => { const n = post && Date.now()-post.t < 432e5 && drafts().find(n => n.id === post.id); return n || null };
 function setPost(id, move){ post = id ? {id, t:Date.now(), move:!!move} : null; store.set('post', post); postUi() }
-function postUi(){ const n = postNote(); $('post').hidden = !n; if (n){ const c = slides(n).length; $('post-t').textContent = (c === 1 ? '1 captura' : c+' capturas')+' en tu borrador. Cambia de temporalidad y toca Captura' } }
-$('post-x').onclick = () => { const n = postNote(); if (n) review(n) };
+// El post abierto solo se nota por un numerito en el botón Captura; el gráfico queda libre
+function postUi(){ const n = postNote(), c = n ? slides(n).length : 0; $('post').hidden = !c; $('post').textContent = c; $('shot').setAttribute('aria-label', c ? `Captura. Llevas ${c} en tu borrador` : 'Captura') }
 ready.then(postUi);
 async function shoot(n){
   const c = chart.takeScreenshot(), k = c.width/$('chart').clientWidth, h = Math.round(34*k);
@@ -1070,7 +1070,7 @@ async function snap(more){
 const own = n => curK === '0' && !n.cita && !n.de; // en una captura suelta, la narración es el texto de la nota
 const curText = () => own(cur) ? cur.text : curK === '0' ? cur.pie || '' : cur.mas.find(m => m.k === curK)?.t || '';
 function putText(n, v){ if (own(n)){ n.text = v; n.mod = Date.now() } else setPie(n, curK, v) }
-$('no').onclick = $('np-a').onclick = () => { const n = cur, two = !$('n1').hidden; if (two) putText(n, $('nx').value.trim()); keep(n); setPost(n.id, !n.cita && !n.de); quiet = true; $('nd').close(); if (!$('diary').hidden) tab(false) };
+$('no').onclick = $('np-a').onclick = () => { const n = cur, two = !$('n1').hidden; if (two) putText(n, $('nx').value.trim()); keep(n); setPost(n.id, !n.cita && !n.de); quiet = true; $('nd').close(); if (!$('diary').hidden) tab(false); const c = slides(n).length; say((c ? c === 1 ? 'Llevas 1 captura. ' : `Llevas ${c} capturas. ` : '')+'Cambia de temporalidad y toca Captura') };
 // Revisión antes de publicar: nada entra al diario hasta confirmar
 let quiet = false, dUrls = [];
 function review(n, edit = false){
@@ -1115,7 +1115,7 @@ async function editNote(n){ // trabaja sobre una copia; la original no cambia ha
 $('shot').onclick = async () => { if (!$('diary').hidden) await tab(false); snap() };
 $('ns').onclick = async () => { putText(cur, $('nx').value.trim()); if (await keep(cur)) review(cur) };
 function published(cur, edited){ { const S = stats(), A = cleanCta(cur?.cta) === myId() && (cur?.res || S.run) ? advice(S, costOf(openTrade()), leftToday(S)) : {}; const pc = cta(cleanCta(cur?.cta)), al = pc && cur.res ? light(pc) : null; say(al && al.k !== 'ok' ? `${pc.nombre}. ${al.t}` : rank(A.n) > rank(acc.nivel) ? `Publicado. Llevas ${S.run} ganadas: mira la recomendación en Riesgo` : A.n === undefined && A.t ? 'Publicado. Llegaste a tu pérdida máxima de hoy' : edited ? 'Cambios publicados' : 'Publicado en Day trading') } }
-$('nl').onclick = () => $('nd').close();
+$('nl').onclick = () => { $('nd').close(); setPost(null) }; // la siguiente captura empieza otro post
 // Si la ventana se cierra de otra forma, lo escrito tampoco se pierde.
 $('nd').addEventListener('close', () => { const t = $('nx').value.trim(), n = cur; clearTimeout(nxT); if (cur && curK && t !== curText()){ putText(cur, t); keep(cur) } cur = null; if (n && !quiet) say('Quedó como borrador en Day trading'); quiet = false; if (!$('diary').hidden) draw() });
 let nxT; $('nx').oninput = () => { clearTimeout(nxT); const n = cur; nxT = setTimeout(() => { if (n !== cur || !n || !curK) return; putText(n, $('nx').value); keep(n) }, 400) };
