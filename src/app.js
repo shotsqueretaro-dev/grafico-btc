@@ -216,6 +216,8 @@ $('nyb').onclick = () => {
 nyUi();
 
 /* ---------- Dibujos: se guardan por fecha real y precio, así valen en todas las temporalidades ---------- */
+const KIND = {zone:'Zona', line:'Línea', hline:'Horizontal', arrow:'Flecha', circle:'Círculo', text:'Texto'};
+const ONE = {hline:1, text:1}, MARKS = {arrow:1, circle:1, text:1}, RINGS = {zone:1, hline:1}; // de un solo punto, marcadores, y los que avisan
 let items = store.get('items', []), past = [], future = [], tool = '', sel = null, draft = null, drag = null, hidden = false;
 let color = store.get('color', COLORS[0]);
 const copy = x => JSON.parse(JSON.stringify(x));
@@ -251,8 +253,9 @@ const pt = (x, y) => { const s = scale(); return {t:idxToTime((x-s.x0)/s.w), p:s
 // Imán: busca el máximo, mínimo, apertura o cierre más cercano al dedo o al cursor
 let mag = store.get('iman', true), snapped = null, tplNow = null;
 const OHLC = [['high','Máximo'],['low','Mínimo'],['open','Apertura'],['close','Cierre']];
-function magnet(q, touch){
-  snapped = null; const p = pt(q.x, q.y); if (!mag) return p;
+const LOOSE = {circle:1, text:1}; // estos se colocan libres, sin imán
+function magnet(q, touch, type){
+  snapped = null; const p = pt(q.x, q.y); if (!mag || LOOSE[type]) return p;
   const s = scale(), R = touch ? 38 : 24, from = Math.max(0, Math.ceil((q.x-R-s.x0)/s.w)), to = Math.min(bars.length-1, Math.floor((q.x+R-s.x0)/s.w));
   let best = R, out = p;
   for (let i = from; i <= to; i++) for (const [k, l] of OHLC){
@@ -286,11 +289,44 @@ function render(){
 }
 // Lados de una zona en pantalla. ext: 1 izquierda, 2 derecha, 3 los dos
 const sides = (d, a, b) => [d.ext & 1 ? -1e4 : Math.min(a.x,b.x), d.ext & 2 ? 1e5 : Math.max(a.x,b.x)];
+// Cuadro de texto: respeta los renglones escritos y corta los largos
+const SIZES = [15,12,22], boxes = new Map();
+function textLines(d, P){
+  const f = SIZES[d.size || 0], max = Math.max(120, Math.min(f*17, P.w*.7)), out = []; g.font = `600 ${f}px Inter,system-ui,sans-serif`;
+  for (const l of (d.name || 'Texto').split('\n')){ let s = '';
+    for (let w of l.split(' ')){
+      if (s && g.measureText(s+' '+w).width > max){ out.push(s); s = '' }
+      while (g.measureText(w).width > max){ let n = w.length-1; while (n > 1 && g.measureText(w.slice(0,n)).width > max) n--; out.push(w.slice(0,n)); w = w.slice(n) }
+      s = s ? s+' '+w : w }
+    out.push(s) }
+  return {f, out, w:Math.max(...out.map(l => g.measureText(l).width))+20, h:out.length*f*1.35+14};
+}
+function paintMark(d, a, b, on, P){ // flecha, círculo y texto
+  if (d.type === 'text'){
+    const t = textLines(d, P), c = g.fillStyle; boxes.set(d.id, {x:a.x, y:a.y, w:t.w, h:t.h});
+    g.beginPath(); g.roundRect(a.x, a.y, t.w, t.h, 6); g.fillStyle = look.bg; g.globalAlpha = .9; g.fill(); g.fillStyle = c; g.globalAlpha = .14; g.fill(); g.globalAlpha = 1; g.lineWidth = on ? 2 : 1; g.stroke();
+    t.out.forEach((l, i) => g.fillText(l, a.x+10, a.y+7+t.f*(1.02+i*1.35))); return;
+  }
+  let lx, ly;
+  if (d.type === 'arrow'){
+    const n = Math.hypot(b.x-a.x, b.y-a.y) || 1, ux = (b.x-a.x)/n, uy = (b.y-a.y)/n, L = Math.min(17, n*.7), W = L*.55, cx = b.x-ux*L, cy = b.y-uy*L;
+    g.lineWidth = on ? 4 : 3; g.lineCap = 'round'; g.beginPath(); g.moveTo(a.x,a.y); g.lineTo(cx,cy); g.stroke(); g.lineCap = 'butt';
+    g.beginPath(); g.moveTo(b.x,b.y); g.lineTo(cx-uy*W,cy+ux*W); g.lineTo(cx+uy*W,cy-ux*W); g.closePath(); g.fill();
+    lx = a.x; ly = a.y+(uy < 0 ? 21 : -11);
+  } else {
+    const x = (a.x+b.x)/2, y = (a.y+b.y)/2, rx = Math.max(6, Math.abs(a.x-b.x)/2), ry = Math.max(6, Math.abs(a.y-b.y)/2), p = d.pos || 0;
+    g.beginPath(); g.ellipse(x,y,rx,ry,0,0,7); g.globalAlpha = .15; g.fill(); g.globalAlpha = 1; g.lineWidth = on ? 3 : 2; g.stroke();
+    lx = [x-rx,x,x+rx][p%3]; ly = [y-ry-8,y+5,y+ry+18][Math.floor(p/3)];
+    if (d.name){ g.textAlign = ['left','center','right'][p%3]; g.fillText(d.name, lx, ly); g.textAlign = 'left' } return;
+  }
+  if (d.name){ g.textAlign = 'center'; g.fillText(d.name, lx, ly); g.textAlign = 'left' }
+}
 function paint(d, P){
   const a = px(d.a), b = d.b && px(d.b), on = d.id === sel; if (a.y === null || b && b.y === null) return;
   g.strokeStyle = g.fillStyle = d.color === '#eef1f3' ? ink() : d.color; g.lineWidth = on ? 2.5 : 1.75; g.font = '600 13px Inter,system-ui,sans-serif';
-  const pos = d.pos || 0, col = pos%3, row = Math.floor(pos/3); let lx, ly;
-  if (d.type === 'zone'){
+  const pos = d.pos || 0, col = pos%3, row = Math.floor(pos/3), mark = MARKS[d.type]; let lx, ly;
+  if (mark) paintMark(d, a, b, on, P);
+  else if (d.type === 'zone'){
     const [x, x2] = sides(d, a, b), y = Math.min(a.y,b.y), w = x2-x, h = Math.abs(a.y-b.y);
     g.globalAlpha = .2; g.fillRect(x,y,w,h); g.globalAlpha = 1; g.lineWidth = on ? 2 : 1; g.strokeRect(x,y,w,h);
     const l = Math.max(x,0), e = Math.min(x+w,P.w); lx = [l+7,(l+e)/2,e-7][col]; ly = [y+17,y+h/2+5,y+h-7][row];
@@ -301,13 +337,13 @@ function paint(d, P){
     g.beginPath(); g.moveTo(0,a.y); g.lineTo(P.w,a.y); g.stroke();
     const t = money(d.a.p); const w = g.measureText(t).width; g.fillText(t, P.w-w-8, a.y-6); lx = [8,P.w/2,row === 2 ? P.w-8 : P.w-w-20][col]; ly = row === 2 ? a.y+17 : a.y-6;
   }
-  if (d.name){ g.textAlign = ['left','center','right'][col]; g.fillText(d.name, lx, ly); g.textAlign = 'left' }
+  if (d.name && !mark){ g.textAlign = ['left','center','right'][col]; g.fillText(d.name, lx, ly); g.textAlign = 'left' }
   if (on) for (const h of handles(d)){ g.beginPath(); g.arc(h.x,h.y,5.5,0,7); g.fillStyle = look.bg; g.fill(); g.lineWidth = 2; g.stroke() }
 }
 function handles(d){
-  if (d.type === 'hline' || d.lock) return [];
+  if (ONE[d.type] || d.lock) return [];
   const a = px(d.a), b = px(d.b), H = [{...a,tx:'a',py:'a'},{...b,tx:'b',py:'b'}];
-  if (d.type === 'zone') H.push({x:a.x,y:b.y,tx:'a',py:'b'},{x:b.x,y:a.y,tx:'b',py:'a'});
+  if (d.type === 'zone' || d.type === 'circle') H.push({x:a.x,y:b.y,tx:'a',py:'b'},{x:b.x,y:a.y,tx:'b',py:'a'});
   return H;
 }
 function hit(x, y, touch){
@@ -317,7 +353,8 @@ function hit(x, y, touch){
   for (let i = items.length-1; i >= 0; i--){
     const d = items[i], a = px(d.a), b = d.b && px(d.b);
     if (d.type === 'hline'){ if (Math.abs(a.y-y) < m) return {d} }
-    else if (d.type === 'line'){
+    else if (d.type === 'text'){ const t = boxes.get(d.id); if (t && x > a.x-m/2 && x < a.x+t.w+m/2 && y > a.y-m/2 && y < a.y+t.h+m/2) return {d} }
+    else if (d.type === 'line' || d.type === 'arrow'){
       const dx = b.x-a.x, dy = b.y-a.y, u = Math.max(0,Math.min(1,((x-a.x)*dx+(y-a.y)*dy)/(dx*dx+dy*dy || 1)));
       if (Math.hypot(a.x+u*dx-x, a.y+u*dy-y) < m) return {d};
     } else {
@@ -339,13 +376,13 @@ let lastP = null, lastAt = 0, filling = false; const armed = new Map(); // id ->
 const level = d => d.type === 'zone' ? [Math.min(d.a.p,d.b.p), Math.max(d.a.p,d.b.p)] : [d.a.p, d.a.p];
 const worker = 'serviceWorker' in navigator && location.protocol !== 'file:' ? navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).catch(() => null) : Promise.resolve(null);
 async function notify(title, body, tag){
-  const o = {body, tag, renotify:true, icon:'icon-192.png', vibrate:[200,100,200]};
+  const o = {body, tag, renotify:true, icon:'btc-192.png', vibrate:[200,100,200]};
   try { const w = await worker; if (w) await w.showNotification(title, o); else new Notification(title, o) } catch {}
 }
 function touch(lo, hi, price, gap, told){ // lo..hi: recorrido del precio desde la última revisión
   const ids = new Set();
   for (const d of items){
-    if (d.type === 'line' || d.mute) continue; ids.add(d.id);
+    if (!RINGS[d.type] || d.mute) continue; ids.add(d.id);
     const [a, b] = level(d), k = a+'_'+b, s = armed.get(d.id);
     if (!s || s.k !== k){ armed.set(d.id, {k, on:price < a || price > b}); continue }
     if (s.on && hi >= a && lo <= b){
@@ -387,19 +424,20 @@ async function setAlerts(on){
 }
 
 function setTool(t, tpl = null){ tplNow = tpl; snapped = null; if (t){ panel(false); lookPanel(false) } tool = t; draft = null; if (t){ sel = null; if (hidden) hidden = false } freeze(!!t); $('wrap').classList.toggle('draw', !!t); $('wrap').classList.remove('hit'); ui();
-  if (t) say(t === 'hline' ? 'Toca el precio donde quieres la línea' : t === 'zone' ? 'Arrastra de una esquina a la otra' : 'Arrastra del inicio al final de la línea') }
+  if (t) say(t === 'text' ? 'Toca dónde quieres el texto' : t === 'arrow' ? 'Arrastra de donde empieza a donde apunta' : t === 'circle' ? 'Arrastra para hacer el círculo del tamaño que quieras' : t === 'hline' ? 'Toca el precio donde quieres la línea' : t === 'zone' ? 'Arrastra de una esquina a la otra' : 'Arrastra del inicio al final de la línea') }
 const pos = e => { const r = $('wrap').getBoundingClientRect(); return {x:e.clientX-r.left, y:e.clientY-r.top} };
 const inPlot = q => { const P = plot(); return q.x >= 0 && q.y >= 0 && q.x < P.w && q.y < P.h };
-function finish(){ const d = draft; setTool(''); $('msg').hidden = true; commit(copy(items)); items.push(d); sel = d.id; save() }
+function finish(){ const d = draft; if (d.type === 'text' && !d.name) d.name = 'Texto'; setTool(''); $('msg').hidden = true; commit(copy(items)); items.push(d); sel = d.id; save();
+  if (d.type === 'text' && d.name === 'Texto'){ if (sub !== 't') setSub('t'); setTimeout(() => { if (sel === d.id){ $('name').focus(); $('name').select() } }, 60) } }
 
 let tap = null, active = null;
 $('wrap').addEventListener('pointerdown', e => {
   if (e.button || !bars.length || e.target.closest('button,#edit,.pn,#hist') || active !== null && active !== e.pointerId) return;
-  const q = pos(e); if (!inPlot(q)) return; panel(false); lookPanel(false);
+  const q = pos(e); if (!inPlot(q)) return; if (document.activeElement === $('name')) $('name').blur(); panel(false); lookPanel(false);
   if (tool){
-    active = e.pointerId; const p = magnet(q, e.pointerType !== 'mouse');
+    active = e.pointerId; const p = magnet(q, e.pointerType !== 'mouse', tool);
     if (draft){ draft.b = p; draft.second = true }
-    else { draft = {id:Date.now().toString(36)+Math.random().toString(36).slice(2,6), type:tool, color:tplNow?.color || color, name:tplNow?.name || '', ...(tplNow?.pos ? {pos:tplNow.pos} : {}), ...(tplNow?.ext ? {ext:tplNow.ext} : {}), a:p}; if (tool !== 'hline') draft.b = {...p} }
+    else { draft = {id:Date.now().toString(36)+Math.random().toString(36).slice(2,6), type:tool, color:tplNow?.color || color, name:tplNow?.name || '', ...(tplNow?.pos ? {pos:tplNow.pos} : !tplNow && tool === 'circle' ? {pos:1} : {}), ...(tplNow?.size ? {size:tplNow.size} : {}), ...(tplNow?.ext ? {ext:tplNow.ext} : {}), a:p}; if (!ONE[tool]) draft.b = {...p} }
     tap = q; dirty = true; return;
   }
   const h = grab(q.x,q.y,e.pointerType !== 'mouse');
@@ -410,17 +448,17 @@ addEventListener('pointermove', e => {
   if (!bars.length) return; const q = pos(e);
   if (active === e.pointerId || draft && active === null){
     const touch = e.pointerType !== 'mouse';
-    if (draft){ const p = magnet(q, touch); if (draft.b) draft.b = p; else draft.a = p; dirty = true; return }
+    if (draft){ const p = magnet(q, touch, draft.type); if (draft.b) draft.b = p; else draft.a = p; dirty = true; return }
     if (drag){
       if (!drag.moved && Math.hypot(q.x-drag.q.x,q.y-drag.q.y) < 4) return; drag.moved = true;
       const d = items.find(i => i.id === drag.d0.id), o = drag.d0;
-      if (drag.h){ const p = magnet(q, touch); d[drag.h.tx].t = p.t; d[drag.h.py].p = p.p }
+      if (drag.h){ const p = magnet(q, touch, d.type); d[drag.h.tx].t = p.t; d[drag.h.py].p = p.p }
       else if (d.type === 'hline'){ const p = magnet(q, touch), c = px(o.a); d.a = snapped ? p : pt(c.x, c.y+q.y-drag.q.y) }
       else for (const k of ['a','b']) if (o[k]){ const c = px(o[k]); d[k] = pt(c.x+q.x-drag.q.x, c.y+q.y-drag.q.y) }
       dirty = true; return;
     }
   }
-  if (tool && e.pointerType === 'mouse' && inPlot(q)){ magnet(q, false); dirty = true }
+  if (tool && e.pointerType === 'mouse' && inPlot(q)){ magnet(q, false, tool); dirty = true }
   if (!tool && e.pointerType === 'mouse' && !e.buttons){ const h = inPlot(q) && e.target.closest('#chart') && grab(q.x,q.y); $('wrap').classList.toggle('hit', !!h && !h.soft) }
 });
 function up(e){
@@ -430,7 +468,7 @@ function up(e){
     if (e.type === 'pointercancel'){ if (drag){ items = drag.before; drag = null; freeze(false) } draft = null; dirty = true; return }
     if (draft){
       const far = Math.hypot(q.x-tap.x,q.y-tap.y) > 6;
-      if (draft.type === 'hline' || far || draft.second){ delete draft.second; finish() } else say('Ahora marca el segundo punto');
+      if (ONE[draft.type] || far || draft.second){ delete draft.second; finish() } else say('Ahora marca el segundo punto');
     } else if (drag){ freeze(false); const m = drag; drag = null; if (m.moved) commit(m.before); else ui() }
   } else if (tap && !tool && e.type === 'pointerup' && Math.hypot(q.x-tap.x,q.y-tap.y) < 6){ sel = tap.id; ui() }
   tap = null;
@@ -457,17 +495,18 @@ function ui(){
     $('ec').style.setProperty('--c', d.color); $('cx').value = d.color; $('del').disabled = !!d.lock;
     $('ex').hidden = d.type !== 'zone'; if (d.type !== 'zone' && sub === 'x') setSub('x');
     for (const b of $('e3').children) b.setAttribute('aria-pressed', !!(d.ext & +b.dataset.x));
-    const bell = alerts && !d.mute; $('eb2').hidden = d.type === 'line'; $('ebp').style.display = bell ? 'none' : ''; $('eb2').title = bell ? 'Quitar aviso' : 'Avisar cuando el precio llegue'; $('eb2').setAttribute('aria-label', $('eb2').title);
+    const bell = alerts && !d.mute; $('eb2').hidden = !RINGS[d.type]; $('ebp').style.display = bell ? 'none' : ''; $('eb2').title = bell ? 'Quitar aviso' : 'Avisar cuando el precio llegue'; $('eb2').setAttribute('aria-label', $('eb2').title);
     $('ekp').setAttribute('d', d.lock ? 'M8 11V8a4 4 0 0 1 8 0v3' : 'M8 11V8a4 4 0 0 1 7.5-2'); $('ek').setAttribute('aria-pressed', !!d.lock); $('ek').title = d.lock ? 'Desbloquear' : 'Bloquear'; $('ek').setAttribute('aria-label', $('ek').title);
-    for (const b of $('pos').children){ b.hidden = d.type !== 'zone' && Math.floor(b.dataset.p/3) === 1; b.setAttribute('aria-pressed', +b.dataset.p === (d.pos || 0)) } }
+    for (const b of $('pos').children){ b.hidden = d.type === 'line' && Math.floor(b.dataset.p/3) === 1 || d.type === 'hline' && Math.floor(b.dataset.p/3) === 1; b.setAttribute('aria-pressed', +b.dataset.p === (d.pos || 0)) } }
   else if (sub) setSub(sub);
+  if (d){ const t = d.type === 'text'; $('e2').classList.toggle('txt', t); $('name').maxLength = t ? 300 : 40; $('size').hidden = !t; $('pos').hidden = t || d.type === 'arrow'; for (const b of $('size').children) b.setAttribute('aria-pressed', +b.dataset.s === (d.size || 0)) }
   $('mag').setAttribute('aria-pressed', mag);
   $('alb').setAttribute('aria-pressed', alerts);
   $('undo2').disabled = !past.length; $('redo2').disabled = !future.length; $('clear').disabled = !items.length;
   $('hide').textContent = hidden ? 'Mostrar' : 'Ocultar'; $('hide').setAttribute('aria-pressed', hidden);
 }
 /* ---------- Apartado de dibujos ---------- */
-const KIND = {zone:'Zona', line:'Línea', hline:'Horizontal'};
+
 function panel(on){ if ($('panel').hidden === !on) return; $('panel').hidden = !on; $('open').setAttribute('aria-expanded', on); $('open').setAttribute('aria-pressed', on); ui() }
 function list(){
   if ($('panel').hidden) return; $('tw').hidden = !tpls.length;
@@ -489,8 +528,8 @@ function goTo(id){
   const d = items.find(i => i.id === id); setTool(''); hidden = false; sel = id; panel(false); ui(); if (!d || !bars.length) return;
   focus = d.b ? [d.a.p,d.b.p] : [d.a.p]; series.priceScale().applyOptions({autoScale:true});
   const v = ts.getVisibleLogicalRange();
-  if (d.b && v){
-    const a = timeToIdx(Math.min(d.a.t,d.b.t)), b = timeToIdx(Math.max(d.a.t,d.b.t)), w = v.to-v.from;
+  if (d.type !== 'hline' && v){
+    const e = d.b || d.a, a = timeToIdx(Math.min(d.a.t,e.t)), b = timeToIdx(Math.max(d.a.t,e.t)), w = v.to-v.from;
     if (b < 0) say('Este dibujo es anterior a las velas cargadas. Prueba una temporalidad mayor');
     else if (a < v.from || b > v.to){ const h = Math.min(Math.max(w, (b-a)*1.3), 1500)/2, m = (a+b)/2; ts.setVisibleLogicalRange({from:m-h, to:m+h}) }
   }
@@ -520,6 +559,7 @@ $('cx').onchange = e => paintIt(e.target.value);
 $('ec').onclick = () => setSub('c'); $('et').onclick = () => setSub('t'); $('ex').onclick = () => setSub('x');
 $('e3').onclick = e => { const b = e.target.closest('button'); if (b) change(d => { const v = (d.ext || 0)^+b.dataset.x; if (v) d.ext = v; else delete d.ext }) };
 $('pos').onclick = e => { const b = e.target.closest('button'); if (b) change(d => { if (+b.dataset.p) d.pos = +b.dataset.p; else delete d.pos }) };
+$('size').onclick = e => { const b = e.target.closest('button'); if (b) change(d => { if (+b.dataset.s) d.size = +b.dataset.s; else delete d.size }) };
 $('ek').onclick = () => { change(d => { if (d.lock) delete d.lock; else d.lock = true }); say(items.find(i => i.id === sel)?.lock ? 'Bloqueado: no se mueve ni se borra' : 'Desbloqueado') };
 $('alb').onclick = () => setAlerts(!alerts);
 $('eb2').onclick = async () => {
@@ -528,13 +568,18 @@ $('eb2').onclick = async () => {
 };
 $('es').onclick = () => {
   const d = items.find(i => i.id === sel); if (!d) return; const name = d.name || '', old = tpls.find(t => t.type === d.type && t.name === name);
-  const t = {id:old?.id || 't_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6), type:d.type, color:d.color, name, ...(d.pos ? {pos:d.pos} : {}), ...(d.ext ? {ext:d.ext} : {})};
+  const t = {id:old?.id || 't_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6), type:d.type, color:d.color, name, ...(d.pos ? {pos:d.pos} : {}), ...(d.size ? {size:d.size} : {}), ...(d.ext ? {ext:d.ext} : {})};
   if (old) tpls[tpls.indexOf(old)] = t; else tpls.push(t); saveTpls(); say('Plantilla '+(old ? 'actualizada' : 'guardada')+'. Está en Dibujos, Mis plantillas');
 };
 function saveTpls(){ store.set('tpls', tpls); if (track()) later(); ui() }
 $('mag').onclick = () => { mag = !mag; store.set('iman', mag); snapped = null; ui(); say(mag ? 'Imán activado: se ajusta a mechas y cuerpos' : 'Imán desactivado') };
-$('name').onchange = e => { const d = items.find(i => i.id === e.target.dataset.id), v = e.target.value.trim(); if (!d || d.name === v) return; commit(copy(items)); d.name = v; save() };
-$('name').onkeydown = e => { if (e.key === 'Enter') e.target.blur() };
+// el texto se ve en el gráfico mientras se escribe; al terminar cuenta como un solo cambio
+let wasName = '';
+$('name').onfocus = e => { wasName = items.find(i => i.id === e.target.dataset.id)?.name || '' };
+$('name').oninput = e => { const d = items.find(i => i.id === e.target.dataset.id); if (d){ d.name = e.target.value; dirty = true } };
+$('name').onblur = e => { const d = items.find(i => i.id === e.target.dataset.id); if (!d) return;
+  const v = e.target.value.trim(), next = v || (d.type === 'text' ? wasName || 'Texto' : ''); d.name = wasName; e.target.value = next; if (next === wasName) return void (dirty = true); commit(copy(items)); d.name = wasName = next; save() };
+$('name').onkeydown = e => { if (e.key === 'Escape' || e.key === 'Enter' && !$('e2').classList.contains('txt')){ e.preventDefault(); e.target.blur() } };
 function del(){ if (!sel) return; if (items.find(i => i.id === sel)?.lock) return say('Está bloqueado. Desbloquéalo para borrarlo'); commit(copy(items)); items = items.filter(i => i.id !== sel); sel = null; save() }
 $('del').onclick = del;
 $('undo2').onclick = () => step(past, future); $('redo2').onclick = () => step(future, past);
@@ -545,7 +590,7 @@ addEventListener('keydown', e => {
   if (e.target.matches('input,textarea') || document.querySelector('dialog[open]') || !$('diary').hidden) return; const k = e.key.toLowerCase();
   if (e.ctrlKey || e.metaKey){ if (k === 'z'){ e.preventDefault(); e.shiftKey ? step(future,past) : step(past,future) } else if (k === 'y'){ e.preventDefault(); step(future,past) } return }
   if (k === 'escape'){ panel(false); lookPanel(false); sel = null; setTool('') } else if (k === 'delete' || k === 'backspace') del();
-  else if (k === 'z') setTool('zone'); else if (k === 'l') setTool('line'); else if (k === 'h') setTool('hline'); else if (k === 'm') $('mag').click();
+  else if (k === 'z') setTool('zone'); else if (k === 'l') setTool('line'); else if (k === 'h') setTool('hline'); else if (k === 'a') setTool('arrow'); else if (k === 'c') setTool('circle'); else if (k === 't'){ e.preventDefault(); setTool('text') } else if (k === 'm') $('mag').click();
 });
 /* ---------- Pasar dibujos entre dispositivos ---------- */
 $('pass').onclick = () => { setTool(''); panel(false); $('code').value = JSON.stringify(items); $('dm').textContent = items.length+' dibujos en este dispositivo'; $('dlg').showModal() };
@@ -555,10 +600,10 @@ $('cp').onclick = async () => { try { await navigator.clipboard.writeText($('cod
 const okPt = q => q && Number.isFinite(q.t) && Number.isFinite(q.p);
 function cleanItem(d){
   if (!d || typeof d.id !== 'string' || !KIND[d.type] || !hex.test(d.color)) return null;
-  const base = {id:d.id, type:d.type, color:d.color, name:String(d.name || '').slice(0,40), ...(Number.isInteger(d.pos) && d.pos > 0 && d.pos < 9 ? {pos:d.pos} : {}), ...(d.type === 'zone' && [1,2,3].includes(d.ext) ? {ext:d.ext} : {})};
+  const base = {id:d.id, type:d.type, color:d.color, name:String(d.name || '').slice(0, d.type === 'text' ? 300 : 40), ...(Number.isInteger(d.pos) && d.pos > 0 && d.pos < 9 ? {pos:d.pos} : {}), ...(d.type === 'text' && [1,2].includes(d.size) ? {size:d.size} : {}), ...(d.type === 'zone' && [1,2,3].includes(d.ext) ? {ext:d.ext} : {})};
   if (d.id.startsWith('t_')) return base; // plantilla: solo estilo
-  if (!okPt(d.a) || d.type !== 'hline' && !okPt(d.b)) return null;
-  return {...base, ...(d.lock === true ? {lock:true} : {}), ...(d.mute === true ? {mute:true} : {}), a:{t:d.a.t,p:d.a.p}, ...(d.type === 'hline' ? {} : {b:{t:d.b.t,p:d.b.p}})};
+  if (!okPt(d.a) || !ONE[d.type] && !okPt(d.b)) return null;
+  return {...base, ...(d.lock === true ? {lock:true} : {}), ...(d.mute === true ? {mute:true} : {}), a:{t:d.a.t,p:d.a.p}, ...(ONE[d.type] ? {} : {b:{t:d.b.t,p:d.b.p}})};
 }
 $('ld').onclick = () => {
   let a; try { a = JSON.parse($('code').value).map(cleanItem) } catch {}
@@ -802,7 +847,7 @@ function pushUi(){
 $('ptest').onclick = async () => {
   if (!('Notification' in self)) return void ($('cm').textContent = 'Este navegador no permite notificaciones');
   const q = await Notification.requestPermission(); if (q !== 'granted') return void ($('cm').textContent = 'El teléfono tiene bloqueadas las notificaciones de esta app');
-  try { const w = await worker; if (!w) throw Error('sin servicio de avisos'); await w.showNotification('Prueba de BTC', {body:'Si ves esto, las notificaciones funcionan', tag:'prueba', renotify:true, icon:'icon-192.png', vibrate:[200,100,200]}); $('cm').textContent = 'Prueba enviada. Debe aparecer ahora mismo' }
+  try { const w = await worker; if (!w) throw Error('sin servicio de avisos'); await w.showNotification('Prueba de BTC', {body:'Si ves esto, las notificaciones funcionan', tag:'prueba', renotify:true, icon:'btc-192.png', vibrate:[200,100,200]}); $('cm').textContent = 'Prueba enviada. Debe aparecer ahora mismo' }
   catch (e) { $('cm').textContent = 'No se pudo mostrar: '+e.message }
 };
 $('sb2').onclick = () => $('sb').click();

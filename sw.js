@@ -8,7 +8,7 @@ self.addEventListener('notificationclick', e => {
 // Avisos que llegan con la app cerrada
 self.addEventListener('push', e => e.waitUntil((async () => {
   let m = {}; try { m = e.data.json() } catch {}
-  const n = v => Number(v).toLocaleString('es-MX', {minimumFractionDigits:2, maximumFractionDigits:2}), o = {icon:'icon-192.png', vibrate:[200,100,200]};
+  const n = v => Number(v).toLocaleString('es-MX', {minimumFractionDigits:2, maximumFractionDigits:2}), o = {icon:'btc-192.png', vibrate:[200,100,200]};
   if (m.t === 'google') return self.registration.showNotification('Revisor de cada minuto activado', {...o, body:'Google revisará el precio cada minuto, aunque la app esté cerrada', tag:'inicio'});
   if (m.t !== 'zona') return self.registration.showNotification('Avisos con la app cerrada activados', {...o, body:'Este dispositivo recibirá un aviso cuando BTC toque tus zonas', tag:'inicio'});
   try { await (await caches.open('avisos')).put('./aviso/'+m.id, new Response(String(m.at))) } catch {} // la app lo consulta para no repetirlo

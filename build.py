@@ -7,6 +7,6 @@ assert '</script' not in (lib+app).lower()
 # Versión web instalable
 import json
 w=r
-h=(r/'btc.html').read_text(encoding='utf-8').replace('<!--WEB-->','<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-180.png">',1)
+h=(r/'btc.html').read_text(encoding='utf-8').replace('<!--WEB-->','<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="btc-180.png"><link rel="icon" href="btc-180.png">',1)
 (w/'index.html').write_text(h,encoding='utf-8')
-(w/'manifest.webmanifest').write_text(json.dumps({"name":"Mi gráfico BTC","short_name":"BTC","id":"./","lang":"es","start_url":"./","scope":"./","display":"standalone","background_color":"#16191c","theme_color":"#16191c","icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png"},{"src":"icon-maskable.png","sizes":"512x512","type":"image/png","purpose":"maskable"}]},ensure_ascii=False),encoding='utf-8')
+(w/'manifest.webmanifest').write_text(json.dumps({"name":"Mi gráfico BTC","short_name":"BTC","id":"./","lang":"es","start_url":"./","scope":"./","display":"standalone","background_color":"#16191c","theme_color":"#16191c","icons":[{"src":"btc-192.png","sizes":"192x192","type":"image/png"},{"src":"btc-512.png","sizes":"512x512","type":"image/png"},{"src":"btc-maskable.png","sizes":"512x512","type":"image/png","purpose":"maskable"}]},ensure_ascii=False),encoding='utf-8')
