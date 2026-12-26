@@ -101,7 +101,7 @@ h1{font-size:13px;line-height:1.3;font-weight:500;color:var(--dim)}
 #wrap.draw,#wrap.draw *{cursor:crosshair!important}
 #wrap.hit,#wrap.hit *{cursor:move!important}
 #hist,#big,#now,#edit,#cancel{position:absolute;z-index:6;background:var(--pan);border:1px solid var(--line);border-radius:10px;box-shadow:0 2px 10px #0003}
-#hist{left:54px;bottom:var(--b,40px);display:flex}
+#hist{left:54px;bottom:var(--b,40px);display:flex}#hist.off{background:none;border-color:#0000;box-shadow:none}#hist.off button:not(#ojo){display:none}#hist.off #ojo{background:none;opacity:.3}#hist.off #ojo:focus-visible{opacity:1}
 #hist button,#big,#now{width:44px;height:44px;padding:0;display:grid;place-items:center}
 #big,#now{right:var(--r,80px);bottom:var(--b,40px)}#now{bottom:calc(var(--b,40px) + 52px)}
 #cancel{top:10px;right:var(--r,80px);font-weight:600}
@@ -229,7 +229,7 @@ article:has(.car){display:grid;grid-template:repeat(4,auto) 1fr/minmax(0,1.4fr) 
 <div class="row"><button id="hide">Ocultar</button><button id="clear">Borrar todo</button><button id="pass">Pasar dibujos</button></div>
 </section>
 <div id="post" hidden><span id="post-t" role="status"></span><button id="post-x">Revisar</button></div>
-<div id="hist"><button id="undo2" aria-label="Deshacer" title="Deshacer"><svg viewBox="0 0 24 24"><path d="M9 5 4 10l5 5M4 10h10a5.5 5.5 0 0 1 0 11h-3"/></svg></button><button id="redo2" aria-label="Rehacer" title="Rehacer"><svg viewBox="0 0 24 24"><path d="m15 5 5 5-5 5M20 10H10a5.5 5.5 0 0 0 0 11h3"/></svg></button><button id="mag" aria-label="Imán" title="Imán: ajusta a mechas y cuerpos (M)"><svg viewBox="0 0 24 24"><path d="M5 4h4v8a3 3 0 0 0 6 0V4h4v8a7 7 0 0 1-14 0zM5 8h4M15 8h4"/></svg></button></div>
+<div id="hist"><button id="ojo"><svg viewBox="0 0 24 24"><path d="M2.5 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="3"/><path id="ojop" d="M4 4l16 16"/></svg></button><button id="undo2" aria-label="Deshacer" title="Deshacer"><svg viewBox="0 0 24 24"><path d="M9 5 4 10l5 5M4 10h10a5.5 5.5 0 0 1 0 11h-3"/></svg></button><button id="redo2" aria-label="Rehacer" title="Rehacer"><svg viewBox="0 0 24 24"><path d="m15 5 5 5-5 5M20 10H10a5.5 5.5 0 0 0 0 11h3"/></svg></button><button id="mag" aria-label="Imán" title="Imán: ajusta a mechas y cuerpos (M)"><svg viewBox="0 0 24 24"><path d="M5 4h4v8a3 3 0 0 0 6 0V4h4v8a7 7 0 0 1-14 0zM5 8h4M15 8h4"/></svg></button></div>
 <button id="cancel" data-tool="" hidden>Cancelar</button>
 <button id="now" aria-label="Ir al precio actual" title="Ir al precio actual" hidden><svg viewBox="0 0 24 24"><path d="m5 6 6 6-6 6M12 6l6 6-6 6"/></svg></button>
 <button id="big" aria-label="Ampliar gráfico" title="Ampliar gráfico"><svg viewBox="0 0 24 24"><path id="bigp"/></svg></button>
@@ -920,6 +920,10 @@ $('es').onclick = () => {
   if (old) tpls[tpls.indexOf(old)] = t; else tpls.push(t); saveTpls(); say('Plantilla '+(old ? 'actualizada' : 'guardada')+'. Está en Dibujos, Mis plantillas');
 };
 function saveTpls(){ store.set('tpls', tpls); if (track()) later(); ui() }
+// Ojito: esconde deshacer, rehacer e imán; queda en el mismo lugar, casi transparente
+let bar = store.get('barra', true) !== false;
+function barUi(){ const t = bar ? 'Ocultar estos botones' : 'Mostrar deshacer, rehacer e imán'; $('hist').classList.toggle('off', !bar); $('ojop').style.display = bar ? '' : 'none'; $('ojo').title = t; $('ojo').setAttribute('aria-label', t); $('ojo').setAttribute('aria-expanded', bar) }
+$('ojo').onclick = () => { bar = !bar; store.set('barra', bar); barUi() }; barUi();
 $('mag').onclick = () => { mag = !mag; store.set('iman', mag); snapped = null; ui(); say(mag ? 'Imán activado: se ajusta a mechas y cuerpos' : 'Imán desactivado') };
 // el texto se ve en el gráfico mientras se escribe; al terminar cuenta como un solo cambio
 let wasName = '';

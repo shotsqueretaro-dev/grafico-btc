@@ -610,6 +610,10 @@ $('es').onclick = () => {
   if (old) tpls[tpls.indexOf(old)] = t; else tpls.push(t); saveTpls(); say('Plantilla '+(old ? 'actualizada' : 'guardada')+'. Está en Dibujos, Mis plantillas');
 };
 function saveTpls(){ store.set('tpls', tpls); if (track()) later(); ui() }
+// Ojito: esconde deshacer, rehacer e imán; queda en el mismo lugar, casi transparente
+let bar = store.get('barra', true) !== false;
+function barUi(){ const t = bar ? 'Ocultar estos botones' : 'Mostrar deshacer, rehacer e imán'; $('hist').classList.toggle('off', !bar); $('ojop').style.display = bar ? '' : 'none'; $('ojo').title = t; $('ojo').setAttribute('aria-label', t); $('ojo').setAttribute('aria-expanded', bar) }
+$('ojo').onclick = () => { bar = !bar; store.set('barra', bar); barUi() }; barUi();
 $('mag').onclick = () => { mag = !mag; store.set('iman', mag); snapped = null; ui(); say(mag ? 'Imán activado: se ajusta a mechas y cuerpos' : 'Imán desactivado') };
 // el texto se ve en el gráfico mientras se escribe; al terminar cuenta como un solo cambio
 let wasName = '';
