@@ -200,7 +200,7 @@ function paintNy(s, P){ // líneas verticales punteadas a la hora de apertura y 
     const x = Math.round(X(t)); if (x < 0 || x > P.w) return;
     if (line){ g.strokeStyle = nyColor(); g.setLineDash([2,5]); g.lineCap = 'round'; g.beginPath(); g.moveTo(x,0); g.lineTo(x,P.h); g.stroke(); return }
     const w = g.measureText(text).width; if (w+16 > room) return;
-    const l = x+w+12 > P.w ? x-w-8 : x+8; g.fillStyle = look.bg; g.globalAlpha = .88; g.fillRect(l-4,y-14,w+8,19); g.globalAlpha = 1; g.fillStyle = nyColor(); g.fillText(text,l,y);
+    const l = Math.max(56, x+w+12 > P.w ? x-w-8 : x+8); /* a la izquierda está la cámara */ if (l-x+w+8 > room) return; g.fillStyle = look.bg; g.globalAlpha = .88; g.fillRect(l-4,y-14,w+8,19); g.globalAlpha = 1; g.fillStyle = nyColor(); g.fillText(text,l,y);
   };
   // primero las líneas y encima los textos
   for (const line of [true, false]) list.forEach((i, k) => { const room = list[k+1] ? X(list[k+1].o)-X(i.o) : Infinity;
@@ -508,7 +508,7 @@ $('tfs').onclick = e => { const b = e.target.closest('button'); if (b && b.datas
 /* Mover el cuadro de opciones: se arrastra de la barrita o de sus botones, y recuerda su lugar en vertical y en horizontal */
 const boxAt = store.get('caja', {}) || {}, turn = () => $('wrap').clientWidth > $('wrap').clientHeight ? 'h' : 'v'; let boxMv = null, boxMoved = false;
 function placeBox(){ // siempre completo dentro del gráfico, aunque crezca o gires el teléfono
-  const e = $('edit'), W = $('wrap'), p = boxAt[turn()]; if (e.hidden) return; const x = Number.isFinite(p?.x) ? p.x : 10, y = Number.isFinite(p?.y) ? p.y : 10;
+  const e = $('edit'), W = $('wrap'), p = boxAt[turn()]; if (e.hidden) return; const x = Number.isFinite(p?.x) ? p.x : turn() === 'h' ? 56 : 10, y = Number.isFinite(p?.y) ? p.y : turn() === 'h' ? 10 : 54; // deja libre la cámara
   e.style.left = Math.max(4, Math.min(x, W.clientWidth-e.offsetWidth-4))+'px'; e.style.top = Math.max(4, Math.min(y, W.clientHeight-e.offsetHeight-4))+'px';
 }
 { const seen = new ResizeObserver(placeBox); seen.observe($('edit')); seen.observe($('wrap')) }
@@ -1488,7 +1488,7 @@ function circles(d){ d = eff(d); const x = plot().w*.7; return [...(d.type === '
 function paintPos(d, P){
   d = eff(d); const on = d.id === sel || d.id === '_t', c = d.d > 0 ? BUY : SELL;
   const row = (p, col, t, w, dash) => { const y = series.priceToCoordinate(p); if (y === null) return; g.strokeStyle = col; g.lineWidth = w; g.setLineDash(dash); g.beginPath(); g.moveTo(0,y); g.lineTo(P.w,y); g.stroke(); g.setLineDash([]); axis.push({y, p, c:col});
-    g.font = '600 13px Inter,system-ui,sans-serif'; const W = g.measureText(t).width, ty = y < 24 ? y+17 : y-6, x = pills.filter(q => q.p && Math.abs(q.y-ty) < 16).reduce((m,q) => Math.max(m, q.x+q.w+12), 8);
+    g.font = '600 13px Inter,system-ui,sans-serif'; const W = g.measureText(t).width, ty = y < 24 ? y+17 : y-6, x = pills.filter(q => q.p && Math.abs(q.y-ty) < 16).reduce((m,q) => Math.max(m, q.x+q.w+12), ty < 58 ? 56 : 8);
     g.lineJoin = 'round'; g.lineWidth = 4; g.strokeStyle = look.bg; g.strokeText(t, x, ty); g.fillStyle = col; g.fillText(t, x, ty); pills.push({id:d.id, x, y:ty, w:W, p:1}) };
   const lv = (k, col, n) => d[k] && row(d[k], col, `${n}, ${sgn(money2(gain(d, d[k])))} USD, ${points(d[k], d.a.p).toLocaleString('es-MX')} puntos`, on ? 2 : 1.2, on ? [] : [6,4]);
   lv('s', CSL, 'SL'); lv('g', CTP, 'TP');
