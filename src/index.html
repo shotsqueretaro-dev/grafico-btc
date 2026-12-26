@@ -23,12 +23,12 @@ a{color:light-dark(#0a62b5,#7cc4ff)}
 h1,h2,p{margin:0}
 
 /* Precio y temporalidades */
-#top{grid-area:top;border-bottom:1px solid var(--line)}
-.qt{display:grid;grid-template-columns:auto 1fr;align-items:center;padding:8px 16px 4px;font-variant-numeric:tabular-nums}
+#top{grid-area:top;border-bottom:1px solid var(--line);position:relative}
+.qt{display:grid;grid-template-columns:auto auto 1fr;column-gap:8px;align-items:center;padding:8px 16px 4px;font-variant-numeric:tabular-nums}
 h1{font-size:13px;line-height:1.3;font-weight:500;color:var(--dim)}
-#price{grid-row:2;font-size:28px;font-weight:680;line-height:1.15;letter-spacing:-.02em}
-#chg{grid-row:2;grid-column:2;justify-self:end;font-weight:600}
-.lv{grid-row:1;grid-column:2;justify-self:end;display:flex;align-items:center;gap:8px;color:var(--dim);font-size:13px}
+#price{grid-row:2;grid-column:1/-1;justify-self:start;font-size:28px;font-weight:680;line-height:1.15;letter-spacing:-.02em}
+#chg{grid-row:1;grid-column:2;font-size:13px;font-weight:600;white-space:nowrap}
+.lv{grid-row:1;grid-column:3;white-space:nowrap;justify-self:end;display:flex;align-items:center;gap:8px;color:var(--dim);font-size:13px}
 #left:not(:empty)::before{content:'Vela cierra en '}
 #st::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#f0574b;margin-right:6px}
 #st.ok{font-size:0}#st.ok::before{background:#2fb59a;margin:0}#st.mid::before{background:#d9a62b}
@@ -58,7 +58,7 @@ h1{font-size:13px;line-height:1.3;font-weight:500;color:var(--dim)}
 .dr{display:flex;align-items:center;gap:12px;border:1px dashed var(--line);border-radius:14px;padding:10px 10px 10px 14px;margin-bottom:10px}.dr>div{flex:1}.dr span{display:block;color:var(--dim);font-size:14px}.dr button{border:1px solid var(--line)}
 
 /* Operación, estadísticas y riesgo */
-#vr i{font-style:normal}#ct{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0 18px}#ct[hidden]{display:none}#ct button{text-align:left;padding:10px 14px;border:1px solid var(--line);border-radius:14px;line-height:1.35}#ct button span{display:block;color:var(--dim);font-size:14px;font-weight:400}#ct b{font-size:18px;font-variant-numeric:tabular-nums}#ct [aria-pressed=true]{border-color:var(--ink);background:var(--pan)}
+#vr i{font-style:normal}#ct{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0 18px}#ct[hidden]{display:none}#ct button{text-align:left;padding:10px;border:1px solid var(--line);border-radius:14px;line-height:1.35}#ct button span{display:block;color:var(--dim);font-size:14px;font-weight:400}#ct b{font-size:15px;display:block;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}#ct [aria-pressed=true]{border-color:var(--ink);background:var(--pan)}
 #vf p{color:var(--dim);margin:6px 0 14px}#vf h3{font-size:18px;font-weight:650;margin:0}#vf .pz{display:grid;gap:8px;margin-bottom:14px}#vf .pz button{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left;white-space:normal;padding:12px 14px;border:1px solid var(--line);border-radius:14px}#vf .pz span{color:var(--dim);font-weight:400;font-size:14px;text-align:right}
 .cta select{max-width:220px;height:44px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:0 10px;font:inherit;font-size:16px;color:var(--ink)}.st{margin-top:12px;padding:12px 14px;border-radius:12px;background:var(--pan)}
 .ok{--c:#2fb59a}.mid{--c:#e0a526}.bad{--c:#f0574b}.st.mid{background:color-mix(in srgb,var(--c) 20%,var(--bg));color:var(--ink)!important;border-left:4px solid var(--c)}
@@ -179,22 +179,29 @@ dialog h2{font-size:19px;font-weight:650;margin:0 0 8px}dialog p{margin:0 0 12px
 
 .diary #top,.big .qt{display:none}
 .big #tfs{padding-top:4px}
+#acb{position:absolute;right:12px;top:27px;min-height:44px;padding:0;display:flex;align-items:center;background:none;font-size:14px;font-weight:600}#acb-t{padding:5px 26px 5px 12px;border:1px solid var(--line);border-radius:9px;background:var(--pan);white-space:nowrap}#acb svg{width:16px;height:16px;margin-left:-23px;margin-right:7px}
+.big #top{display:flex;align-items:center}.big #tfs{flex:1;min-width:0}.big #acb{position:static;flex:none;margin:0 10px 0 4px}
+#vf [data-demo],#vf [data-ok]{background:var(--ink);color:var(--bg);font-weight:600;padding:0 18px;border-radius:12px}
+#accs{position:fixed;z-index:31;width:min(320px,calc(100% - 16px));box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;background:var(--pan);border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 28px #0006;padding:6px 0}#accs p{margin:0;padding:8px 16px;color:var(--dim);font-size:14px}#accs button{display:flex;align-items:center;gap:12px;width:100%;min-height:54px;padding:6px 16px;border-radius:0;background:none;text-align:left;white-space:normal}#accs i{flex:none;width:18px;height:18px;box-sizing:border-box;border:2px solid var(--dim);border-radius:50%}#accs [aria-pressed=true] i{border:6px solid var(--ink)}#accs div div{flex:1;min-width:0}#accs b,#accs span{display:block;overflow:hidden;text-overflow:ellipsis}#accs b{font-weight:600}#accs span{color:var(--dim);font-size:13px;font-weight:400}#accs em{font-style:normal;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
 @media(orientation:landscape) and (min-width:560px){
 body{grid-template:auto minmax(0,1fr)/80px minmax(0,1fr);grid-template-areas:"dock top" "dock views"}
 #dock{flex-direction:column;border:0;border-right:1px solid var(--line);padding:6px 4px;gap:4px;overflow-y:auto;scrollbar-width:none}
 #dock button{flex:0 0 auto;min-height:58px}#lookb{margin-top:auto}
 #top{display:flex;align-items:center;gap:6px;height:52px;padding:0 14px}
-.qt{display:contents}h1{display:none}#price{font-size:21px;order:0}#chg{order:1;font-size:14px;white-space:nowrap}#tfs{order:2;padding:0;margin:0 auto}#tfs button{min-width:42px}.lv{order:3;white-space:nowrap}
+.qt{display:contents}h1{display:none}#price{font-size:21px;order:0}#chg{order:1;font-size:14px;white-space:nowrap}#tfs{order:2;padding:0;margin:0 auto}#tfs button{min-width:42px}.lv{order:3;white-space:nowrap}#tfs{min-width:0}#price,#chg,.lv{flex:none}#acb{position:static;order:4;flex:none}.big #acb{margin:0}
 .big #top{height:44px}.big #tfs{padding:0;margin:0}.big #tfs button{min-width:52px}
 .pn{left:10px;right:auto;top:10px;bottom:auto;width:340px;max-height:calc(100% - 20px);border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 28px #0005}
 #dh{grid-template-columns:auto auto minmax(120px,1fr) auto}#vt{grid-column:2;grid-row:1;margin-left:8px}#q{grid-column:3;grid-row:1}#add{grid-column:4}.kp{grid-template-columns:repeat(4,minmax(0,1fr))}#eq svg{height:260px}.cal{grid-template-columns:repeat(8,minmax(0,1fr))}.cal .w{display:block}
 article:has(.car){display:grid;grid-template:repeat(4,auto) 1fr/minmax(0,1.4fr) minmax(0,1fr);column-gap:16px}article:has(.car)>*{grid-column:2}article:has(.car) .meta{grid-column:1/-1}article:has(.car) .gal{grid-column:1;grid-row:2/6;margin:0;align-self:start}#nd{max-width:640px}
 }
+@media(orientation:landscape) and (min-width:560px) and (max-width:800px){#chg{display:none}}
+@media(orientation:portrait) and (max-width:559px){.big #tfs{padding-right:0;padding-left:4px}.big #tfs button{min-width:30px;padding:0 2px;font-size:13px}}
 @media(orientation:landscape) and (min-width:560px) and (max-height:460px){#top{height:44px}#dock{padding:2px}body{grid-template-columns:72px minmax(0,1fr)}#left::before{display:none}#tfs button{min-width:38px}#price{font-size:19px}#dock button{min-height:0;flex:1 1 0;font-size:11px;gap:0}#dock svg{padding:1px 12px}.day{margin-top:18px}}
 @media(prefers-reduced-motion:no-preference){.pn:not([hidden]){animation:in .16s ease-out}@keyframes in{from{opacity:0;translate:0 12px}}}
 </style></head><body>
-<header id="top"><div class="qt"><h1>Bitcoin, BTC/USDT</h1><span id="price">–</span><span id="chg"></span><div class="lv"><span id="left"></span><span id="st" role="status">Conectando</span></div></div>
-<nav id="tfs" aria-label="Temporalidad"></nav></header>
+<header id="top"><div class="qt"><h1>BTC</h1><span id="price">–</span><span id="chg"></span><div class="lv"><span id="left"></span><span id="st" role="status">Conectando</span></div></div>
+<nav id="tfs" aria-label="Temporalidad"></nav><button id="acb" aria-haspopup="true" aria-expanded="false" aria-controls="accs"><span id="acb-t"></span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button></header>
+<div id="accs" role="group" aria-label="Cuenta para tus registros" hidden><p>¿Dónde se registran tus operaciones?</p><div id="acs-l"></div></div>
 <nav id="dock" aria-label="Secciones">
 <button id="tc" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M8 3v4M8 15v5M5.5 7h5v8h-5zM16 5v4M16 14v6M13.5 9h5v5h-5z"/></svg>Gráfico</button>
 <button id="open" aria-expanded="false" aria-controls="panel" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m4 20 1-4.5L16.5 4l3.5 3.5L8.5 19zM14 6.5 17.5 10"/></svg>Dibujos</button>
@@ -248,7 +255,7 @@ article:has(.car){display:grid;grid-template:repeat(4,auto) 1fr/minmax(0,1.4fr) 
 <div id="days"></div><button id="more" hidden>Ver anteriores</button>
 <div id="bk"><p id="bt"></p>
 <div class="row"><button id="exp">Guardar copia</button><button id="imp">Cargar copia</button><input id="file" type="file" accept=".json,application/json" hidden></div></div></div>
-<div id="ct" role="group" aria-label="Cuenta" hidden><button data-c="p"><span>Mi dinero</span><b></b></button><button data-c="f"><span>Fondeo</span><b></b></button></div>
+<div id="ct" role="group" aria-label="Cuenta" hidden><button data-c="p"><span>Real</span><b></b></button><button data-c="d"><span>Demo</span><b></b></button><button data-c="f"><span>Fondeo</span><b></b></button></div>
 <div id="vl" role="group" aria-label="Cuentas de fondeo" hidden></div>
 <div id="vf" hidden></div>
 <div id="ve" hidden></div>

@@ -23,12 +23,12 @@ a{color:light-dark(#0a62b5,#7cc4ff)}
 h1,h2,p{margin:0}
 
 /* Precio y temporalidades */
-#top{grid-area:top;border-bottom:1px solid var(--line)}
-.qt{display:grid;grid-template-columns:auto 1fr;align-items:center;padding:8px 16px 4px;font-variant-numeric:tabular-nums}
+#top{grid-area:top;border-bottom:1px solid var(--line);position:relative}
+.qt{display:grid;grid-template-columns:auto auto 1fr;column-gap:8px;align-items:center;padding:8px 16px 4px;font-variant-numeric:tabular-nums}
 h1{font-size:13px;line-height:1.3;font-weight:500;color:var(--dim)}
-#price{grid-row:2;font-size:28px;font-weight:680;line-height:1.15;letter-spacing:-.02em}
-#chg{grid-row:2;grid-column:2;justify-self:end;font-weight:600}
-.lv{grid-row:1;grid-column:2;justify-self:end;display:flex;align-items:center;gap:8px;color:var(--dim);font-size:13px}
+#price{grid-row:2;grid-column:1/-1;justify-self:start;font-size:28px;font-weight:680;line-height:1.15;letter-spacing:-.02em}
+#chg{grid-row:1;grid-column:2;font-size:13px;font-weight:600;white-space:nowrap}
+.lv{grid-row:1;grid-column:3;white-space:nowrap;justify-self:end;display:flex;align-items:center;gap:8px;color:var(--dim);font-size:13px}
 #left:not(:empty)::before{content:'Vela cierra en '}
 #st::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#f0574b;margin-right:6px}
 #st.ok{font-size:0}#st.ok::before{background:#2fb59a;margin:0}#st.mid::before{background:#d9a62b}
@@ -58,7 +58,7 @@ h1{font-size:13px;line-height:1.3;font-weight:500;color:var(--dim)}
 .dr{display:flex;align-items:center;gap:12px;border:1px dashed var(--line);border-radius:14px;padding:10px 10px 10px 14px;margin-bottom:10px}.dr>div{flex:1}.dr span{display:block;color:var(--dim);font-size:14px}.dr button{border:1px solid var(--line)}
 
 /* Operación, estadísticas y riesgo */
-#vr i{font-style:normal}#ct{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0 18px}#ct[hidden]{display:none}#ct button{text-align:left;padding:10px 14px;border:1px solid var(--line);border-radius:14px;line-height:1.35}#ct button span{display:block;color:var(--dim);font-size:14px;font-weight:400}#ct b{font-size:18px;font-variant-numeric:tabular-nums}#ct [aria-pressed=true]{border-color:var(--ink);background:var(--pan)}
+#vr i{font-style:normal}#ct{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0 18px}#ct[hidden]{display:none}#ct button{text-align:left;padding:10px;border:1px solid var(--line);border-radius:14px;line-height:1.35}#ct button span{display:block;color:var(--dim);font-size:14px;font-weight:400}#ct b{font-size:15px;display:block;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}#ct [aria-pressed=true]{border-color:var(--ink);background:var(--pan)}
 #vf p{color:var(--dim);margin:6px 0 14px}#vf h3{font-size:18px;font-weight:650;margin:0}#vf .pz{display:grid;gap:8px;margin-bottom:14px}#vf .pz button{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left;white-space:normal;padding:12px 14px;border:1px solid var(--line);border-radius:14px}#vf .pz span{color:var(--dim);font-weight:400;font-size:14px;text-align:right}
 .cta select{max-width:220px;height:44px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:0 10px;font:inherit;font-size:16px;color:var(--ink)}.st{margin-top:12px;padding:12px 14px;border-radius:12px;background:var(--pan)}
 .ok{--c:#2fb59a}.mid{--c:#e0a526}.bad{--c:#f0574b}.st.mid{background:color-mix(in srgb,var(--c) 20%,var(--bg));color:var(--ink)!important;border-left:4px solid var(--c)}
@@ -179,22 +179,29 @@ dialog h2{font-size:19px;font-weight:650;margin:0 0 8px}dialog p{margin:0 0 12px
 
 .diary #top,.big .qt{display:none}
 .big #tfs{padding-top:4px}
+#acb{position:absolute;right:12px;top:27px;min-height:44px;padding:0;display:flex;align-items:center;background:none;font-size:14px;font-weight:600}#acb-t{padding:5px 26px 5px 12px;border:1px solid var(--line);border-radius:9px;background:var(--pan);white-space:nowrap}#acb svg{width:16px;height:16px;margin-left:-23px;margin-right:7px}
+.big #top{display:flex;align-items:center}.big #tfs{flex:1;min-width:0}.big #acb{position:static;flex:none;margin:0 10px 0 4px}
+#vf [data-demo],#vf [data-ok]{background:var(--ink);color:var(--bg);font-weight:600;padding:0 18px;border-radius:12px}
+#accs{position:fixed;z-index:31;width:min(320px,calc(100% - 16px));box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;background:var(--pan);border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 28px #0006;padding:6px 0}#accs p{margin:0;padding:8px 16px;color:var(--dim);font-size:14px}#accs button{display:flex;align-items:center;gap:12px;width:100%;min-height:54px;padding:6px 16px;border-radius:0;background:none;text-align:left;white-space:normal}#accs i{flex:none;width:18px;height:18px;box-sizing:border-box;border:2px solid var(--dim);border-radius:50%}#accs [aria-pressed=true] i{border:6px solid var(--ink)}#accs div div{flex:1;min-width:0}#accs b,#accs span{display:block;overflow:hidden;text-overflow:ellipsis}#accs b{font-weight:600}#accs span{color:var(--dim);font-size:13px;font-weight:400}#accs em{font-style:normal;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
 @media(orientation:landscape) and (min-width:560px){
 body{grid-template:auto minmax(0,1fr)/80px minmax(0,1fr);grid-template-areas:"dock top" "dock views"}
 #dock{flex-direction:column;border:0;border-right:1px solid var(--line);padding:6px 4px;gap:4px;overflow-y:auto;scrollbar-width:none}
 #dock button{flex:0 0 auto;min-height:58px}#lookb{margin-top:auto}
 #top{display:flex;align-items:center;gap:6px;height:52px;padding:0 14px}
-.qt{display:contents}h1{display:none}#price{font-size:21px;order:0}#chg{order:1;font-size:14px;white-space:nowrap}#tfs{order:2;padding:0;margin:0 auto}#tfs button{min-width:42px}.lv{order:3;white-space:nowrap}
+.qt{display:contents}h1{display:none}#price{font-size:21px;order:0}#chg{order:1;font-size:14px;white-space:nowrap}#tfs{order:2;padding:0;margin:0 auto}#tfs button{min-width:42px}.lv{order:3;white-space:nowrap}#tfs{min-width:0}#price,#chg,.lv{flex:none}#acb{position:static;order:4;flex:none}.big #acb{margin:0}
 .big #top{height:44px}.big #tfs{padding:0;margin:0}.big #tfs button{min-width:52px}
 .pn{left:10px;right:auto;top:10px;bottom:auto;width:340px;max-height:calc(100% - 20px);border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 28px #0005}
 #dh{grid-template-columns:auto auto minmax(120px,1fr) auto}#vt{grid-column:2;grid-row:1;margin-left:8px}#q{grid-column:3;grid-row:1}#add{grid-column:4}.kp{grid-template-columns:repeat(4,minmax(0,1fr))}#eq svg{height:260px}.cal{grid-template-columns:repeat(8,minmax(0,1fr))}.cal .w{display:block}
 article:has(.car){display:grid;grid-template:repeat(4,auto) 1fr/minmax(0,1.4fr) minmax(0,1fr);column-gap:16px}article:has(.car)>*{grid-column:2}article:has(.car) .meta{grid-column:1/-1}article:has(.car) .gal{grid-column:1;grid-row:2/6;margin:0;align-self:start}#nd{max-width:640px}
 }
+@media(orientation:landscape) and (min-width:560px) and (max-width:800px){#chg{display:none}}
+@media(orientation:portrait) and (max-width:559px){.big #tfs{padding-right:0;padding-left:4px}.big #tfs button{min-width:30px;padding:0 2px;font-size:13px}}
 @media(orientation:landscape) and (min-width:560px) and (max-height:460px){#top{height:44px}#dock{padding:2px}body{grid-template-columns:72px minmax(0,1fr)}#left::before{display:none}#tfs button{min-width:38px}#price{font-size:19px}#dock button{min-height:0;flex:1 1 0;font-size:11px;gap:0}#dock svg{padding:1px 12px}.day{margin-top:18px}}
 @media(prefers-reduced-motion:no-preference){.pn:not([hidden]){animation:in .16s ease-out}@keyframes in{from{opacity:0;translate:0 12px}}}
 </style></head><body>
-<header id="top"><div class="qt"><h1>Bitcoin, BTC/USDT</h1><span id="price">–</span><span id="chg"></span><div class="lv"><span id="left"></span><span id="st" role="status">Conectando</span></div></div>
-<nav id="tfs" aria-label="Temporalidad"></nav></header>
+<header id="top"><div class="qt"><h1>BTC</h1><span id="price">–</span><span id="chg"></span><div class="lv"><span id="left"></span><span id="st" role="status">Conectando</span></div></div>
+<nav id="tfs" aria-label="Temporalidad"></nav><button id="acb" aria-haspopup="true" aria-expanded="false" aria-controls="accs"><span id="acb-t"></span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button></header>
+<div id="accs" role="group" aria-label="Cuenta para tus registros" hidden><p>¿Dónde se registran tus operaciones?</p><div id="acs-l"></div></div>
 <nav id="dock" aria-label="Secciones">
 <button id="tc" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M8 3v4M8 15v5M5.5 7h5v8h-5zM16 5v4M16 14v6M13.5 9h5v5h-5z"/></svg>Gráfico</button>
 <button id="open" aria-expanded="false" aria-controls="panel" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m4 20 1-4.5L16.5 4l3.5 3.5L8.5 19zM14 6.5 17.5 10"/></svg>Dibujos</button>
@@ -248,7 +255,7 @@ article:has(.car){display:grid;grid-template:repeat(4,auto) 1fr/minmax(0,1.4fr) 
 <div id="days"></div><button id="more" hidden>Ver anteriores</button>
 <div id="bk"><p id="bt"></p>
 <div class="row"><button id="exp">Guardar copia</button><button id="imp">Cargar copia</button><input id="file" type="file" accept=".json,application/json" hidden></div></div></div>
-<div id="ct" role="group" aria-label="Cuenta" hidden><button data-c="p"><span>Mi dinero</span><b></b></button><button data-c="f"><span>Fondeo</span><b></b></button></div>
+<div id="ct" role="group" aria-label="Cuenta" hidden><button data-c="p"><span>Real</span><b></b></button><button data-c="d"><span>Demo</span><b></b></button><button data-c="f"><span>Fondeo</span><b></b></button></div>
 <div id="vl" role="group" aria-label="Cuentas de fondeo" hidden></div>
 <div id="vf" hidden></div>
 <div id="ve" hidden></div>
@@ -631,7 +638,7 @@ function paintTrade(d, a, b, on, P){
   g.strokeStyle = ink(); g.lineWidth = on ? 2 : 1.5; g.beginPath(); g.moveTo(x,a.y); g.lineTo(x+w,a.y); g.stroke(); if (d.lim) return;
   const f = d.fin?.r; if (f !== 'p') pill((f ? 'Ganaste ' : 'Ganas ')+usd(p.gain)+(f ? '' : ' en '+money(d.b.p)), m, b.y+up*20, '#2fb59a', '#06231d', P, d.id);
   if (f !== 'g') pill((f ? 'Perdiste ' : 'Pierdes ')+usd(p.risk)+(f ? '' : ' en '+money(d.s)), m, s-up*20, '#f0574b', '#2b0704', P, d.id);
-  const F = d.fin ? d.fin.c === 'f' : isF(), t = [F && (d.fin ? 'Fondeo' : acc.nombre.slice(0,18)), p.over ? 'mínimo' : p.man ? '' : LEVELS[p.n].toLowerCase(), d.fin ? d.fin.q && lots(p.q, d.fin.l || 1, F) : acc.btc !== false && lots(p.q), '1:'+p.rr.toFixed(2)].filter(Boolean).join(', ');
+  const F = d.fin ? d.fin.c === 'f' : isF(), t = [F ? d.fin ? 'Fondeo' : acc.nombre.slice(0,18) : (d.fin ? d.fin.c === 'd' : isD()) && 'Demo', p.over ? 'mínimo' : p.man ? '' : LEVELS[p.n].toLowerCase(), d.fin ? d.fin.q && lots(p.q, d.fin.l || 1, F) : acc.btc !== false && lots(p.q), '1:'+p.rr.toFixed(2)].filter(Boolean).join(', ');
   pill(F ? t : t.replace(/^./, c => c.toUpperCase()), m, a.y+up*20, ink(), look.bg, P, d.id); g.strokeStyle = ink();
 }
 function paintMark(d, a, b, on, P){ // flecha, círculo y texto
@@ -977,7 +984,7 @@ $('now').onclick = () => { focus = []; ts.scrollToRealTime(); series.priceScale(
 addEventListener('keydown', e => {
   if (e.target.matches('input,textarea') || document.querySelector('dialog[open]') || !$('diary').hidden) return; const k = e.key.toLowerCase();
   if (e.ctrlKey || e.metaKey){ if (k === 'z'){ e.preventDefault(); e.shiftKey ? step(future,past) : step(past,future) } else if (k === 'y'){ e.preventDefault(); step(future,past) } return }
-  if (k === 'escape'){ layers(false); panel(false); lookPanel(false); sel = null; setTool('') } else if (k === 'delete' || k === 'backspace') del();
+  if (k === 'escape'){ accs(false); layers(false); panel(false); lookPanel(false); sel = null; setTool('') } else if (k === 'delete' || k === 'backspace') del();
   else if (k === 'z') setTool('zone'); else if (k === 'l') setTool('line'); else if (k === 'h') setTool('hline'); else if (k === 'a') setTool('arrow'); else if (k === 'o') setTool('trade'); else if (k === 'c') setTool('circle'); else if (k === 't'){ e.preventDefault(); setTool('text') } else if (k === 'm') $('mag').click();
 });
 /* ---------- Pasar dibujos entre dispositivos ---------- */
@@ -1030,19 +1037,19 @@ function cleanAcc(o){
 const PCT = [5,10,20,100,7.5];
 function cleanProp(o){
   if (!o || typeof o !== 'object') return null; const n = (v, d, a, b) => Number.isFinite(+v) && v !== null && +v >= a && +v <= b ? +v : d, L = Array.isArray(o.niveles) ? o.niveles : [], tx = (v, m) => String(v || '').slice(0, m), nombre = tx(o.nombre, 40) || 'Fondeo';
-  return {f:true, id:/^[a-z0-9]{1,16}$/.test(o.id) && o.id !== 'p' ? o.id : 'f', nombre, tipo:tx(o.tipo, 60), maxt:tx(o.maxt, 60), btc:typeof o.btc === 'boolean' ? o.btc : !/^Lucid/.test(nombre), banco:n(o.banco,50000,0,1e9), lote:n(o.lote,.1,1e-6,1e6), paso:n(o.paso,1,1e-6,1e3), tope:n(o.tope,0,0,1e6), nivel:[0,1,2,3,4].includes(o.nivel) ? o.nivel : 0, auto:o.auto !== false, niveles:PCT.map((d,i) => n(L[i],d,.01,100)),
+  return {f:true, id:/^[a-z0-9]{1,16}$/.test(o.id) && !['p','d','n'].includes(o.id) ? o.id : 'f', nombre, tipo:tx(o.tipo, 60), maxt:tx(o.maxt, 60), btc:typeof o.btc === 'boolean' ? o.btc : !/^Lucid/.test(nombre), banco:n(o.banco,50000,0,1e9), lote:n(o.lote,.1,1e-6,1e6), paso:n(o.paso,1,1e-6,1e3), tope:n(o.tope,0,0,1e6), nivel:[0,1,2,3,4].includes(o.nivel) ? o.nivel : 0, auto:o.auto !== false, niveles:PCT.map((d,i) => n(L[i],d,.01,100)),
     meta:n(o.meta,0,0,1e9), dia:n(o.dia,0,0,1e9), esc:n(o.esc,0,0,100), total:n(o.total,2000,.01,1e9), sigue:o.sigue !== false, intra:o.intra === true, lock:n(o.lock,0,0,1e6), cons:n(o.cons,0,0,100), fond:o.fond === true, retiros:n(o.retiros,0,0,1e9), ini:n(o.ini,0,0,1e15), desde:n(o.desde,0,0,1e15)};
 }
-const cleanKind = c => c === 'f' ? 'f' : 'p', cleanCta = c => /^[a-z0-9]{1,16}$/.test(c || '') ? c : 'p'; // en las notas: 'p' es mi dinero, lo demás es el id de una cuenta de fondeo
+const cleanKind = c => ['f','d','n'].includes(c) ? c : 'p', cleanDemo = o => o && typeof o === 'object' ? {...cleanAcc(o), d:true, desde:Number.isFinite(+o.desde) ? Math.max(0, +o.desde) : 0} : null, cleanCta = c => /^[a-z0-9]{1,16}$/.test(c || '') ? c : 'p'; // en las notas: 'p' es mi dinero, 'd' la demo, 'n' sin cuenta; lo demás es el id de una cuenta de fondeo
 function cleanBook(o){
   const seen = new Set(), cuentas = (Array.isArray(o?.cuentas) ? o.cuentas : o?.fondeo ? [{...o.fondeo, id:'f'}] : []).slice(0, 20).map(cleanProp).filter(c => c && !seen.has(c.id) && seen.add(c.id));
-  return {...cleanAcc(o), usa:cleanKind(o?.usa), cuentas, cual:cuentas.some(c => c.id === o?.cual) ? o.cual : cuentas[0]?.id || ''};
+  const demo = cleanDemo(o?.demo), usa = cleanKind(o?.usa); return {...cleanAcc(o), usa:usa === 'd' && !demo ? 'p' : usa, demo, cuentas, cual:cuentas.some(c => c.id === o?.cual) ? o.cual : cuentas[0]?.id || ''};
 }
 let book = cleanBook(store.get('cuenta', null)), acc;
-const isF = () => book.usa === 'f' && book.cuentas.length > 0, myId = () => isF() ? acc.id : 'p';
-const pick = () => { acc = isF() ? book.cuentas.find(c => c.id === book.cual) : book }; pick();
-function setBook(o){ book = cleanBook({...book, ...o, mod:Date.now()}); pick(); store.set('cuenta', book); dirty = true; later() }
-const setAcc = o => { if (isF() && 'nivel' in o && o.nivel !== acc.nivel) o = {ini:Date.now(), ...o}; setBook(isF() ? {cuentas:book.cuentas.map(c => c.id === acc.id ? {...c, ...o} : c)} : o) };
+const isF = () => book.usa === 'f' && book.cuentas.length > 0, isD = () => book.usa === 'd', isN = () => book.usa === 'n', accId = () => isF() ? acc.id : isD() ? 'd' : 'p', myId = () => isN() ? 'n' : accId(); // sin cuenta elegida, el tamaño sale de la cuenta real
+const pick = () => { acc = isF() ? book.cuentas.find(c => c.id === book.cual) : isD() ? book.demo : book }; pick();
+function setBook(o){ book = cleanBook({...book, ...o, mod:Date.now()}); pick(); store.set('cuenta', book); dirty = true; later(); accUi() }
+const setAcc = o => { if (isF() && 'nivel' in o && o.nivel !== acc.nivel) o = {ini:Date.now(), ...o}; setBook(isF() ? {cuentas:book.cuentas.map(c => c.id === acc.id ? {...c, ...o} : c)} : isD() ? {demo:{...acc, ...o}} : o) };
 /* Reglas publicadas por cada empresa, revisadas en diciembre de 2026.
    Por tamaño: saldo inicial, meta, pérdida máxima, pérdida diaria, consistencia, tope de Micro Bitcoin, contratos */
 const T3 = (z, meta, cons, tope, max) => Object.fromEntries([50,100,150].map((k,i) => [k+'K', [z ? 0 : k*1000, meta ? [3000,6000,9000][i] : 0, [2000,3000,4500][i], [1000,2000,3000][i], cons, tope[i], max[i]]]));
@@ -1065,10 +1072,10 @@ const FIRMS = {
 };
 const amt = n => n.monto > 0 ? n.res === 'g' ? n.monto : n.res === 'p' ? -n.monto : 0 : 0;
 const cta = id => book.cuentas.find(c => c.id === id);
-const notesOf = id => live().filter(n => cleanCta(n.cta) === id && (id === 'p' || n.at >= (cta(id)?.desde || 0)));
-const mine = () => notesOf(myId());
-const total = id => { const c = id === 'p' ? book : cta(id); return c.banco-(c.retiros || 0)+notesOf(id).reduce((s,n) => s+amt(n), 0) };
-const bank = () => total(myId());
+const notesOf = id => live().filter(n => cleanCta(n.cta) === id && (id === 'p' || n.at >= ((id === 'd' ? book.demo : cta(id))?.desde || 0)));
+const mine = () => notesOf(accId());
+const total = id => { const c = id === 'p' ? book : id === 'd' ? book.demo : cta(id); return c.banco-(c.retiros || 0)+notesOf(id).reduce((s,n) => s+amt(n), 0) };
+const bank = () => total(accId());
 function prop(c = acc){ // saldo mínimo permitido: sube con el mejor cierre de día y se detiene en el saldo inicial (más $100 en Lucid)
   const {banco, total:max, sigue, intra, lock, retiros} = c, low = pk => Math.min(banco+lock, (sigue ? pk : banco)-max); let b = banco, pk = banco, day = null, dead = false, td = 0; const days = new Map(), hoy = dayKey(Date.now());
   for (const n of notesOf(c.id).filter(amt).sort((x,y) => x.at-y.at)){ const k = dayKey(n.at); if (day && k !== day) pk = Math.max(pk, b); day = k; b += amt(n); if (b <= low(pk)+1e-6) dead = true; if (intra) pk = Math.max(pk, b); days.set(k, (days.get(k) || 0)+amt(n)); if (k === hoy) td += amt(n) }
@@ -1171,10 +1178,10 @@ $('p-ok').onclick = () => {
 for (const k of ['p-e','p-s','p-t']){ $(k).oninput = () => { $('p-ok').hidden = false }; $(k).onkeydown = e => { if (e.key === 'Enter'){ e.preventDefault(); $('p-ok').click() } } } // lo escrito se queda hasta aplicarlo
 let closing = false;
 $('e4').onclick = async e => { // cierra la operación: congela sus números y crea la nota con la captura
-  const r = e.target.closest('button')?.dataset.r, d = items.find(i => i.id === sel); if (!r || !d || closing) return; closing = true;
+  const r = e.target.closest('button')?.dataset.r, d = items.find(i => i.id === sel); if (!r || !d || closing) return; if (isN()){ accs(true); return say('Elige en qué cuenta se registra y vuelve a tocar el resultado') } closing = true;
   try { await ready; if (!base) return say('Este navegador no permite guardar notas');
     const p = plan(d); if (!(p.risk > 0)) return say('Ya no tienes margen en esta cuenta. Revísalo en Day trading, Riesgo');
-    change(d => d.fin = {r, g:cleanUsd(p.gain), k:cleanUsd(p.risk), q:acc.btc === false ? 0 : p.q, n:p.n, l:acc.lote, c:isF() ? 'f' : 'p', ...(p.man ? {x:1} : {})});
+    change(d => d.fin = {r, g:cleanUsd(p.gain), k:cleanUsd(p.risk), q:acc.btc === false ? 0 : p.q, n:p.n, l:acc.lote, c:isF() ? 'f' : isD() ? 'd' : 'p', ...(p.man ? {x:1} : {})});
     if (await snap({res:r, monto:cleanUsd(r === 'g' ? p.gain : p.risk), riesgo:cleanUsd(p.risk), op:d.id}) !== true) step(past, future);
     else if (acc.nivel === 3 && !p.man) setAcc({nivel:0}); // el all in vale para una sola operación
   } finally { closing = false }
@@ -1197,8 +1204,8 @@ function stats(){
 const pct = v => (Math.round(v*10)/10).toLocaleString('es-MX')+'%';
 const esc = t => String(t).replace(/[&<>"]/g, c => '&#'+c.charCodeAt(0)+';');
 let setup = false, wiz = {};
-function drawCt(){ const {usd} = cash(); for (const b of $('ct').children){ const c = b.dataset.c, n = book.cuentas.length; b.setAttribute('aria-pressed', c === book.usa); const v = c === 'p' && total('p'); b.lastChild.textContent = c === 'f' ? n ? n+(n === 1 ? ' cuenta' : ' cuentas') : 'Agregar' : (v < 0 ? '−' : '')+usd(v) } drawVl() }
-$('ct').onclick = e => { const c = e.target.closest('button')?.dataset.c; if (!c || c === book.usa && !setup) return; setup = false; wiz = {}; flip = ''; month = null; setBook({usa:c}); $('diary').scrollTop = 0; draw() };
+function drawCt(){ const {usd} = cash(); for (const b of $('ct').children){ const c = b.dataset.c, n = book.cuentas.length; b.setAttribute('aria-pressed', setup === 'd' ? c === 'd' : setup ? c === 'f' : c === book.usa); const v = c === 'f' || c === 'd' && !book.demo ? 0 : total(c); b.lastChild.textContent = c === 'd' && !book.demo ? 'Crear' : c === 'f' ? n ? n+(n === 1 ? ' cuenta' : ' cuentas') : 'Agregar' : (v < 0 ? '−' : '')+usd(v) } drawVl() }
+$('ct').onclick = e => { const c = e.target.closest('button')?.dataset.c; if (!c || c === book.usa && !setup) return; setup = c === 'd' && !book.demo && 'd'; wiz = {}; flip = ''; month = null; if (!setup) setBook({usa:c}); $('diary').scrollTop = 0; draw() };
 function drawVl(){
   const {usd} = cash();
   const show = part !== 'd' && isF() && !setup; $('vl').hidden = !show; if (!show) return;
@@ -1206,7 +1213,26 @@ function drawVl(){
 }
 $('vl').onclick = e => { const b = e.target.closest('button'); if (!b) return; flip = ''; month = null; if ('new' in b.dataset){ setup = true; wiz = {}; $('diary').scrollTop = 0 } else setBook({cual:b.dataset.id}); draw() };
 function wizPlan(){ const f = FIRMS[wiz.emp], p = f?.planes[wiz.plan], t = p?.t[wiz.size]; return t && {f, p, t} }
+/* Botón de la cuenta: dice dónde se registran las operaciones y abre la lista para cambiarla */
+function accUi(){ const k = isF() ? 'Fondeo' : isD() ? 'Demo' : isN() ? '' : 'Real', t = isF() ? acc.nombre : k; $('acb-t').textContent = k || '– – –'; $('acb').title = 'Cuenta: '+(t || 'ninguna'); $('acb').setAttribute('aria-label', 'Cuenta para tus registros: '+(t || 'ninguna')) }
+function accs(on){
+  if (!on && $('accs').hidden) return; $('accs').hidden = !on; $('acb').setAttribute('aria-expanded', on); if (!on) return; panel(false); lookPanel(false); layers(false);
+  const id = myId(), bal = i => { const v = total(i); return (v < 0 ? '−' : '')+usd(v) }, row = (v, t, d, r = '') => `<button data-a="${v}" aria-pressed="${v === id}"><i></i><div><b>${t}</b><span>${d}</span></div><em>${r}</em></button>`;
+  $('acs-l').innerHTML = row('p','Real','Tu dinero', bal('p'))+row('d','Demo', book.demo ? 'Dinero de práctica' : 'Practica sin arriesgar dinero', book.demo ? bal('d') : 'Crear')+book.cuentas.map(c => row(c.id, esc(c.nombre), 'Fondeo', bal(c.id))).join('')+(book.cuentas.length ? '' : row('+','Fondeo','Topstep, Lucid u otra','Agregar'))+row('n','Ninguna','No se registra en ninguna cuenta');
+  const r = $('acb').getBoundingClientRect(), s = $('accs').style; s.top = r.bottom+6+'px'; s.right = Math.max(8, innerWidth-r.right)+'px'; s.maxHeight = innerHeight-r.bottom-14+'px';
+}
+$('acb').onclick = () => accs($('accs').hidden);
+$('acs-l').onclick = async e => { const a = e.target.closest('button')?.dataset.a; if (!a) return; accs(false);
+  if (a === '+' || a === 'd' && !book.demo){ await tab(true); setup = a === 'd' ? 'd' : true; wiz = {}; return setView('r') }
+  if (a === myId()) return; flip = ''; month = null; setBook(['p','d','n'].includes(a) ? {usa:a} : {usa:'f', cual:a}); ui(); say(a === 'n' ? 'Sin cuenta: nada se registra en estadísticas' : 'Ahora registras en '+(a === 'p' ? 'tu cuenta real' : a === 'd' ? 'tu cuenta demo' : acc.nombre)) };
+addEventListener('pointerdown', e => { if (!$('accs').hidden && !e.target.closest('#accs,#acb')) accs(false) }, true);
+addEventListener('resize', () => accs(false));
+function demoForm(){ // con cuánto empieza la demo y sus reglas
+  const f = (k, t, d, v, u) => `<label class="fl"><div>${t}<span>${d}</span></div>${u === '$' ? '<b>$</b>' : ''}<input id="dm-${k}" inputmode="decimal" autocomplete="off" value="${v}">${u === '%' ? '<b>%</b>' : ''}</label>`;
+  $('vf').innerHTML = '<h3>Crear cuenta demo</h3><p>Es dinero de práctica. No se conecta a ningún exchange y no toca tus otras cuentas.</p>'+f('banco','¿Con cuánto quieres empezar?','Pon lo que de verdad piensas usar','1,000.00','$')+'<h3>Reglas de la demo</h3>'+f('meta','Meta de ganancia','Sobre lo que empiezas','10','%')+f('dia','Pérdida máxima en un día','Si llegas, dejas de operar ese día','5','%')+f('total','Pérdida máxima total','Si llegas, pierdes la demo y la reinicias','10','%')+'<p>Todo se puede cambiar después en Riesgo.</p><button data-demo>Crear cuenta demo</button> <button data-x>Cancelar</button>';
+}
 function drawSetup(){
+  if (setup === 'd'){ $('ve').hidden = $('vr').hidden = $('vl').hidden = true; $('vf').hidden = false; if (!$('dm-banco')) demoForm(); return }
   $('ve').hidden = $('vr').hidden = $('vl').hidden = true; $('vf').hidden = false; const f = FIRMS[wiz.emp], p = f?.planes[wiz.plan], W = wizPlan();
   const chips = (k, a) => `<div class="wz" role="group">${a.map(([v,t,d]) => `<button data-k="${k}" data-v="${v}" aria-pressed="${String(wiz[k]) === String(v)}">${t}${d ? `<span>${d}</span>` : ''}</button>`).join('')}</div>`;
   let h = '<h3>Agregar cuenta de fondeo</h3><p>Elige y las reglas se ponen solas.</p><h4>Compañía</h4>'+chips('emp', [['Topstep','Topstep'],['Lucid','Lucid'],['Otra','Otra']]);
@@ -1223,12 +1249,16 @@ const partShow = () => { setup = false; $('vf').hidden = true; $('ve').hidden = 
 $('vf').onclick = e => { const b = e.target.closest('button'), d = b?.dataset; if (!b) return;
   if (d.k){ if (d.k === 'emp') wiz = {emp:d.v}; else if (d.k === 'plan') wiz = {emp:wiz.emp, plan:+d.v, size:FIRMS[wiz.emp].planes[d.v].t[wiz.size] ? wiz.size : undefined, dll:!!FIRMS[wiz.emp].planes[d.v].on}; else wiz.size = d.v; const y = $('diary').scrollTop; drawSetup(); $('diary').scrollTop = y; if (d.k !== 'emp' || d.v !== 'Otra') [...$('vf').querySelectorAll('h4')].pop()?.scrollIntoView({block:'nearest', behavior:'smooth'}); return }
   if ('dll' in d){ wiz.dll = !wiz.dll; b.setAttribute('aria-pressed', wiz.dll); return }
-  if ('x' in d){ partShow(); return draw() }
+  if ('x' in d){ partShow(); $('vf').innerHTML = ''; return draw() }
+  if ('demo' in d){ const v = k => num($('dm-'+k).value), banco = v('banco'); if (!(banco >= 1)) return say('Escribe con cuánto quieres empezar'); if (!(v('meta') > 0 && v('dia') > 0 && v('total') > 0 && v('dia') <= 100 && v('total') <= 100)) return say('Las reglas van de 0.1 a 100 %');
+    const now = Date.now(); setup = false; flip = ''; month = null; setBook({usa:'d', demo:{banco, lote:book.lote, paso:book.paso, auto:false, niveles:TIERS.find(t => banco < t[0])[1], meta:v('meta'), dia:v('dia'), total:v('total'), nivel:0, desde:now}}); $('vf').innerHTML = ''; ui(); $('diary').scrollTop = 0; draw(); return say('Cuenta demo lista. Ya registras en ella') }
   const W = wizPlan(), base = W ? wiz.emp+' '+wiz.size : 'Fondeo'; let nombre = base, i = 2; while (book.cuentas.some(c => c.nombre === nombre)) nombre = base+' '+i++;
   if (book.cuentas.length >= 20) return say('Ya tienes 20 cuentas. Quita una para agregar otra');
   const id = 'c'+Date.now().toString(36), c = W ? {tipo:W.p.n+', '+W.p.d.split(',')[0].toLowerCase(), banco:W.t[0], meta:W.t[1], total:W.t[2], dia:wiz.dll ? W.t[3] : 0, cons:W.t[4], tope:W.t[5], maxt:W.t[6], btc:W.f.btc, lock:W.f.lock, fond:!!W.p.fond, intra:!!W.p.intra, esc:W.p.esc || 0} : {tipo:'Mis reglas', banco:50000, meta:3000, total:2000, btc:true};
   flip = ''; wiz = {}; setup = false; setBook({usa:'f', cual:id, cuentas:[...book.cuentas, {...c, id, nombre, ini:Date.now()}]}); setView('r'); say('Cuenta agregada') };
-$('r-new').onclick = e => { const b = e.currentTarget; if (!b.dataset.si){ b.dataset.si = 1; b.textContent = 'Sí, quitar '+acc.nombre; return say('Tus notas se quedan en el diario') } const id = acc.id; setBook({cuentas:book.cuentas.filter(c => c.id !== id)}); $('diary').scrollTop = 0; draw() };
+$('r-new').onclick = e => { const b = e.currentTarget;
+  if (isD()){ if (!b.dataset.si){ b.dataset.si = 1; b.textContent = 'Sí, empezar de cero con '+usd(acc.banco); return say('Tus notas se quedan en el diario') } month = null; flip = ''; setAcc({desde:Date.now(), nivel:0}); $('diary').scrollTop = 0; draw(); return say('Demo reiniciada') }
+  if (!b.dataset.si){ b.dataset.si = 1; b.textContent = 'Sí, quitar '+acc.nombre; return say('Tus notas se quedan en el diario') } const id = acc.id; setBook({cuentas:book.cuentas.filter(c => c.id !== id)}); $('diary').scrollTop = 0; draw() };
 $('r-sigue').onclick = () => { setAcc({sigue:!acc.sigue}); draw() };
 function drawStats(){
   partShow(); rate(); const {usd, signed, mx} = cash();
@@ -1241,12 +1271,12 @@ function drawStats(){
   const F = isF(), pr = F && prop(), R = rules(), metaBase = F ? acc.meta : acc.banco*acc.meta/100, meta = F ? pr.meta : metaBase, dia = F ? pr.dia : Math.max(.01, (now-S.today)*R.dia/100), tot = F ? acc.total : acc.banco*R.total/100, L = Math.max(0, -S.today), D = Math.max(0, -net);
   const uT = F ? (pr.dead ? 1 : 1-pr.room/tot) : D/tot, uD = dia ? L/dia : 0, sT = lv(uT), sD = lv(uD), roomT = F ? pr.room : Math.max(0, tot-D), what = F ? 'quemar la cuenta' : 'tu límite';
   const cMax = F && acc.cons ? acc.cons/100*Math.max(metaBase, net) : 0, uC = cMax ? S.best/cMax : S.best && acc.cons ? 1 : 0, plan2 = F && goal(acc.nivel);
-  const rulesH = `<h3>Reglas de tu cuenta</h3>${rule('Pérdida máxima', uT, 1, usd(uT*tot)+' de '+usd(tot), sT, uT >= 1-1e-9 ? (F ? '<b>Ya la rebasaste.</b> Con esta regla la cuenta está quemada.' : '<b>Llegaste a tu límite.</b> Para y revisa tu plan.') : (sT === 'bad' ? '<b>Peligro.</b> Estás a ' : sT === 'mid' ? '<b>Con cuidado.</b> Estás a ' : '<b>Vas bien.</b> Estás a ')+usd(roomT)+' de '+what+(F ? '. No bajes a '+(pr.floor < 0 ? '−' : '')+usd(pr.floor) : '')+'.')}
+  const rulesH = `<h3>Reglas de tu cuenta</h3>${rule('Pérdida máxima', uT, 1, usd(uT*tot)+' de '+usd(tot), sT, uT >= 1-1e-9 ? (F ? '<b>Ya la rebasaste.</b> Con esta regla la cuenta está quemada.' : isD() ? '<b>Perdiste la demo.</b> Revisa qué pasó y reiníciala en Riesgo.' : '<b>Llegaste a tu límite.</b> Para y revisa tu plan.') : (sT === 'bad' ? '<b>Peligro.</b> Estás a ' : sT === 'mid' ? '<b>Con cuidado.</b> Estás a ' : '<b>Vas bien.</b> Estás a ')+usd(roomT)+' de '+what+(F ? '. No bajes a '+(pr.floor < 0 ? '−' : '')+usd(pr.floor) : '')+'.')}
 ${dia ? rule('Pérdida de hoy', L, dia, usd(L)+' de '+usd(dia), sD, uD >= 1-1e-9 ? '<b>Límite alcanzado.</b> Por hoy ya no operes.' : (sD === 'bad' ? '<b>Peligro.</b> ' : sD === 'mid' ? '<b>Con cuidado.</b> ' : '<b>Vas bien.</b> ')+'Hoy te quedan '+usd(F ? pr.left : dia-L)+'.') : ''}
 ${F && acc.cons ? rule('Consistencia', uC, 1, 'Mejor día '+usd(S.best)+(cMax ? ' de '+usd(cMax) : ''), uC > 1+1e-9 ? 'bad' : uC >= .75 ? 'mid' : 'ok', uC > 1+1e-9 ? `<b>Te pasaste del ${acc.cons} %.</b> Ahora necesitas ganar ${usd(meta)} en total.` : uC >= .75 ? '<b>Con cuidado.</b> No ganes mucho más en un solo día.' : `<b>Vas bien.</b> Ningún día debe pasar del ${acc.cons} %.`) : ''}
 ${meta && (metaBase || !F) ? rule('Meta de ganancia', net, meta, usd(Math.max(0,net))+' de '+usd(meta), net >= meta-.005 ? 'ok' : '', net >= meta-.005 ? '<b>Meta lograda.</b>'+(F ? ' Confirma con tu empresa los días mínimos y las demás reglas.' : '') : 'Te faltan '+usd(meta-net)+'.') : ''}
 ${plan2 ? `<p class="st"><b>Plan de ${plan2.name}.</b> ${plan2.days ? `Quedan ${plan2.days} ${plan2.days === 1 ? 'día hábil' : 'días hábiles'}: busca ${usd(plan2.day)} por día. Hoy llevas ${signed(plan2.td)}.` : 'Se acabó el plazo. Elige otro en Riesgo, sin subir el riesgo por prisa.'}</p>` : ''}`;
-  $('ve').innerHTML = `<div class="cur" role="group" aria-label="Moneda"><button data-m="d" aria-pressed="${coin === 'd'}">Dólares</button><button data-m="m" aria-pressed="${coin === 'm'}">Pesos</button></div><p class="sub">${F ? 'Saldo, '+esc(acc.nombre)+(acc.tipo ? '. '+esc(acc.tipo) : '') : 'Banco actual'}</p><p class="bk">${now < 0 ? '−' : ''}${usd(now)}<small> ${mx ? 'MXN' : 'USD'}</small></p>${fx ? `<p class="fx">${now < 0 ? '−' : ''}${mx ? '$'+money(Math.abs(now))+' USD' : '$'+money(Math.abs(now*fx.v))+' MXN'}<span>1 dólar = ${money(fx.v)} pesos</span></p>` : coin === 'm' ? '<p class="fx"><span>Todavía no hay tipo de cambio. Revisa tu internet; mientras tanto ves dólares.</span></p>' : ''}<p class="${cls(net)}">${net ? signed(net)+(acc.banco ? ' ('+(net < 0 ? '−' : '+')+pct(Math.abs(net)/acc.banco*100)+')' : '') : 'Sin cambios todavía'}</p>${F ? rulesH : ''}
+  $('ve').innerHTML = `<div class="cur" role="group" aria-label="Moneda"><button data-m="d" aria-pressed="${coin === 'd'}">Dólares</button><button data-m="m" aria-pressed="${coin === 'm'}">Pesos</button></div><p class="sub">${F ? 'Saldo, '+esc(acc.nombre)+(acc.tipo ? '. '+esc(acc.tipo) : '') : isD() ? 'Saldo, cuenta demo' : 'Saldo, cuenta real'}</p><p class="bk">${now < 0 ? '−' : ''}${usd(now)}<small> ${mx ? 'MXN' : 'USD'}</small></p>${fx ? `<p class="fx">${now < 0 ? '−' : ''}${mx ? '$'+money(Math.abs(now))+' USD' : '$'+money(Math.abs(now*fx.v))+' MXN'}<span>1 dólar = ${money(fx.v)} pesos</span></p>` : coin === 'm' ? '<p class="fx"><span>Todavía no hay tipo de cambio. Revisa tu internet; mientras tanto ves dólares.</span></p>' : ''}<p class="${cls(net)}">${net ? signed(net)+(acc.banco ? ' ('+(net < 0 ? '−' : '+')+pct(Math.abs(net)/acc.banco*100)+')' : '') : 'Sin cambios todavía'}</p>${F ? rulesH : ''}
 ${S.m.length ? '<div id="eq"></div>' : `<p class="nada">Aquí verás crecer tu ${F ? 'cuenta de fondeo' : 'banco'}. Marca tus notas como ganadas o perdidas y escribe el monto, o cierra una operación desde el gráfico.</p>`}
 ${no ? `<p class="sub">${no === 1 ? 'Hay 1 nota marcada sin monto. Cuenta' : 'Hay '+no+' notas marcadas sin monto. Cuentan'} para el win rate, pero no para el saldo.</p>` : ''}
 <dl class="kp">${kp.map(([a,b,c]) => `<div><dt>${a}</dt><dd class="${b === '–' ? '' : cls(c || 0)}">${b}</dd></div>`).join('')}</dl>
@@ -1290,6 +1320,7 @@ function drawCal(days){
 function advice(S, cost, left){
   const net = bank()-acc.banco, w = S.last === 'g' ? S.run : 0, l = S.last === 'p' ? S.run : 0;
   if (isF() && !cap()) return {t:'Rebasaste la pérdida máxima de esta cuenta. Confírmalo con tu empresa.'};
+  if (isD() && -net >= acc.banco*rules().total/100-.005) return {t:'Llegaste a la pérdida máxima total: perdiste la demo. Revisa qué pasó y reiníciala al final de esta pantalla.'};
   if (left <= .005) return {t:'Llegaste a tu pérdida máxima de hoy. Lo mejor es parar y volver mañana.'};
   if (l >= 2) return {n:0, t:`Llevas ${l} pérdidas seguidas. Quédate en Conservador hasta que vuelvas a ganar.`};
   const want = w >= 5 && S.t.length >= 10 && S.wr >= 50 ? 2 : w >= 3 ? 1 : 0; let n = want;
@@ -1328,8 +1359,8 @@ function drawRisk(){
   const ids = F && goal(0) || acc.nivel === 4 ? [0,4,1,2] : [0,1,2];
   $('r-auto').setAttribute('aria-pressed', acc.auto); $('r-autot').textContent = acc.auto ? `${F ? 'Para un margen de' : 'Para'} ${usd(B)}: ${ids.map(i => R.niveles[i]).join(' %, ')} %` : 'Apagado: usas tus propios porcentajes'; drawFlip();
   $('r-banco').value = money(acc.banco); for (const k of ['meta','dia','total','lote','paso']) $('r-'+k).value = F && 'meta dia total'.includes(k) ? money(acc[k]) : R[k] ?? acc[k];
-  const nb = F && !acc.btc, gq = F && !!goal(0); $('r-nt').textContent = gq ? '¿En cuánto tiempo quieres pasarla?' : 'Nivel de riesgo'; $('r-ntt').hidden = !gq; $('r-new').textContent = 'Quitar esta cuenta'; delete $('r-new').dataset.si;
-  for (const e of $('vr').querySelectorAll('.pf')) e.hidden = !F || e.classList.contains('fo') && !acc.fond; for (const e of $('vr').querySelectorAll('.bt')) e.hidden = nb || e.classList.contains('pf') && !F; $('r-nb').hidden = !nb; for (const e of $('vr').querySelectorAll('.u')) e.textContent = F ? '$' : '%';
+  const nb = F && !acc.btc, gq = F && !!goal(0); $('r-nt').textContent = gq ? '¿En cuánto tiempo quieres pasarla?' : 'Nivel de riesgo'; $('r-ntt').hidden = !gq; $('r-new').textContent = isD() ? 'Reiniciar demo' : 'Quitar esta cuenta'; delete $('r-new').dataset.si;
+  for (const e of $('vr').querySelectorAll('.pf')) e.hidden = !F || e.classList.contains('fo') && !acc.fond; for (const e of $('vr').querySelectorAll('.bt')) e.hidden = nb || e.classList.contains('pf') && !F; $('r-nb').hidden = !nb; $('r-new').hidden = !F && !isD(); for (const e of $('vr').querySelectorAll('.u')) e.textContent = F ? '$' : '%';
   if (F){ $('r-cons').value = acc.cons; $('r-tope').value = acc.tope; $('r-ret').value = money(acc.retiros); $('r-nombre').value = acc.nombre; $('r-max').textContent = acc.maxt ? 'Tu cuenta permite '+acc.maxt+(acc.btc ? '. Bitcoin tiene su propio tope' : '') : 'Pon 0 si no quieres límite'; $('r-sigue').setAttribute('aria-pressed', acc.sigue) }
   const tx = (id, p, f) => $(id).textContent = F ? f : p; tx('r-bt','Banco inicial','Tamaño de la cuenta'); tx('r-at','Ajustar a mi banco','Niveles sugeridos'); tx('r-metat','Sobre tu banco inicial','Lo que debes ganar para pasar'); tx('r-diat','Sobre lo que tenías al empezar el día','Pon 0 si tu cuenta no la tiene'); tx('r-totalt','Lo más que puede bajar tu cuenta','Si la rebasas, pierdes la cuenta');
   tx('r-lt','BTC por lote','BTC por contrato'); tx('r-ltt','En tu MetaTrader, 1 lote es 1 BTC','El Micro Bitcoin (MBT) es de 0.1'); tx('r-pt','Lote mínimo','Contrato mínimo'); tx('r-ptt','El lotaje sube de este tanto en este tanto','Los futuros van de 1 en 1');
@@ -1462,7 +1493,7 @@ async function editNote(n){ // trabaja sobre una copia; la original no cambia ha
 
 $('shot').onclick = async () => { if (!$('diary').hidden) await tab(false); snap() };
 $('ns').onclick = async () => { putText(cur, $('nx').value.trim()); if (await keep(cur)) review(cur) };
-function published(cur, edited){ { const S = stats(), A = cleanCta(cur?.cta) === myId() && (cur?.res || S.run) ? advice(S, costOf(openTrade()), leftToday(S)) : {}; const pc = cta(cleanCta(cur?.cta)), al = pc && cur.res ? light(pc) : null; say(al && al.k !== 'ok' ? `${pc.nombre}. ${al.t}` : rank(A.n) > rank(acc.nivel) ? `Publicado. Llevas ${S.run} ganadas: mira la recomendación en Riesgo` : A.n === undefined && A.t ? 'Publicado. Llegaste a tu pérdida máxima de hoy' : edited ? 'Cambios publicados' : 'Publicado en Day trading') } }
+function published(cur, edited){ { const S = stats(), A = cleanCta(cur?.cta) === myId() && (cur?.res || S.run) ? advice(S, costOf(openTrade()), leftToday(S)) : {}; const pc = cta(cleanCta(cur?.cta)), al = pc && cur.res ? light(pc) : null; say(al && al.k !== 'ok' ? `${pc.nombre}. ${al.t}` : isD() && cleanCta(cur?.cta) === 'd' && A.n === undefined && A.t?.includes('perdiste la demo') ? 'Publicado. Llegaste a la pérdida máxima total de tu demo' : rank(A.n) > rank(acc.nivel) ? `Publicado. Llevas ${S.run} ganadas: mira la recomendación en Riesgo` : A.n === undefined && A.t ? 'Publicado. Llegaste a tu pérdida máxima de hoy' : edited ? 'Cambios publicados' : 'Publicado en Day trading') } }
 $('nl').onclick = () => { $('nd').close(); setPost(null) }; // la siguiente captura empieza otro post
 // Si la ventana se cierra de otra forma, lo escrito tampoco se pierde.
 $('nd').addEventListener('close', () => { const t = $('nx').value.trim(), n = cur; clearTimeout(nxT); if (cur && curK && t !== curText()){ putText(cur, t); keep(cur) } cur = null; if (n && !quiet) say('Quedó como borrador en Day trading'); quiet = false; if (!$('diary').hidden) draw() });
@@ -1476,7 +1507,7 @@ function marker(n, after){
   const paintAmt = () => cap.textContent = n.res === 'g' ? 'Ganaste $' : n.res === 'p' ? 'Perdiste $' : 'Monto $. Elige ganada o perdida para contarlo';
   inp.onchange = async () => { n.monto = cleanUsd(num(inp.value)); n.mod = Date.now(); inp.value = n.monto ? money(n.monto) : ''; await keep(n); after?.() };
   inp.onkeydown = e => { if (e.key === 'Enter') inp.blur() };
-  box.append(...bs); show(); paintAmt(); box.addEventListener('click', paintAmt);  const id = cleanCta(n.cta), op = [['p','Mi dinero'], ...book.cuentas.map(c => [c.id, c.nombre])]; if (!op.some(o => o[0] === id)) op.push([id, 'Cuenta eliminada']);
+  box.append(...bs); show(); paintAmt(); box.addEventListener('click', paintAmt);  const id = cleanCta(n.cta), op = [['p','Real'], ...(book.demo ? [['d','Demo']] : []), ...book.cuentas.map(c => [c.id, c.nombre]), ['n','Sin cuenta']]; if (!op.some(o => o[0] === id)) op.push([id, id === 'd' ? 'Demo' : 'Cuenta eliminada']);
   const sl = el('select', {onchange:async () => { n.cta = sl.value; n.mod = Date.now(); await keep(n); after?.() }}, ...op.map(([v,t]) => el('option', {value:v, textContent:t}))); sl.value = id;
   return el('div', {className:'mk'}, box, el('label', {className:'amt'}, cap, inp), ...(op.length > 1 ? [el('label', {className:'amt cta'}, el('span', {textContent:'Cuenta'}), sl)] : []));
 }
@@ -1518,9 +1549,10 @@ function card(n){
   a.dataset.id = n.id; if (sl.length){ const e = el('button', {textContent:drafts().some(i => i.de === n.id) ? 'Seguir editando' : 'Editar', onclick:() => editNote(n)}); x.before(e); a.append(gallery(n, false, urls)) }
   a.append(sl.length ? el('p', {className:'nar gen', textContent:n.text, hidden:!n.text}) : box, ...quote(n), ...(cit.length ? [el('div', {className:'ci'}, el('span', {textContent:'Citada en'}), ...cit.map(i => el('button', {textContent:when(i.at), onclick:() => jump(i.id)})))] : []), marker(n, () => { const h = document.getElementById('d-'+dayKey(n.at)); if (h) h.textContent = h.dataset.l+dayInfo(dayKey(n.at)) })); return a;
 }
+function drawNone(){ $('ve').hidden = $('vr').hidden = $('vl').hidden = true; $('vf').hidden = false; $('vf').innerHTML = '<p class="nada">No tienes una cuenta elegida. Toca Real, Demo o Fondeo aquí arriba para ver sus estadísticas, su calendario y sus reglas.</p>' }
 const plain = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 function draw(){
-  drawCt(); if (part !== 'd') return void (stale = false, dayDrawn = dayKey(Date.now()), setup || book.usa === 'f' && !isF() ? drawSetup() : part === 'e' ? drawStats() : drawRisk());
+  drawCt(); if (part !== 'd') return void (stale = false, dayDrawn = dayKey(Date.now()), setup || book.usa === 'f' && !isF() ? drawSetup() : isN() ? drawNone() : part === 'e' ? drawStats() : drawRisk());
   const old = urls; urls = []; stale = false; dayDrawn = dayKey(Date.now());
   const q = plain($('q').value.trim()), all = live().filter(n => !q || plain(n.text+' '+slides(n).map(s => s.t+' '+label(s.tf)).join(' ')+' '+(n.res === 'g' ? 'ganada ' : n.res === 'p' ? 'perdida ' : '')+label(n.tf)+' '+longDay(n.at)+' '+dayName(n.at)).includes(q)).sort((a,b) => b.at-a.at), out = [];
   const dr = q ? [] : drafts().filter(d => !d.de).sort((a,b) => b.at-a.at); if (dr.length) out.push(el('h2', {className:'day'}, dr.length === 1 ? 'Borrador ' : 'Borradores ', el('span', {textContent:'Sin publicar, solo en este dispositivo'})), ...dr.map(d => { const s = slides(d); return el('div', {className:'dr'}, el('div', {}, el('b', {textContent:(d.cita ? 'Cita' : '')+(s.length ? (d.cita ? ' con ' : '')+(s.length === 1 ? '1 captura' : s.length+' capturas') : d.cita ? '' : 'Texto')}), el('span', {textContent:[s.map(i => label(i.tf)).join(', '), when(d.at)].filter(Boolean).join('. ')})), el('button', {textContent:'Revisar', onclick:() => review(d, !slides(d).length)})) }));
@@ -1661,8 +1693,8 @@ async function syncPush(files){
 async function syncAccount(files){ // cuenta.json: banco, niveles y reglas; gana el cambio más reciente
   const p = 'cuenta.json';
   if (files[p] && files[p] !== cloud.sha[p]){
-    const o = cleanBook(JSON.parse(await (await readBlob(files[p])).text()));
-    if (o.mod > book.mod){ book = o; pick(); store.set('cuenta', book); dirty = true; if ($('diary').hidden || typing()) stale = true; else draw() }
+    const raw = JSON.parse(await (await readBlob(files[p])).text()), o = cleanBook(raw);
+    if (o.mod > book.mod){ if (!('demo' in raw)) o.demo = book.demo; /* lo subió una versión sin demo */ book = o; pick(); accUi(); store.set('cuenta', book); dirty = true; if ($('diary').hidden || typing()) stale = true; else draw() }
     cloud.sha[p] = files[p]; cloud.acc = o.mod;
   }
   if (book.mod > (cloud.acc || 0) || book.mod && !files[p]){ const m = book.mod; await putFile(files, p, asJson(book)); cloud.sha[p] = files[p]; cloud.acc = m }
@@ -1733,7 +1765,7 @@ $('inst').onclick = async () => { const e = ask; ask = null; $('inst').hidden = 
 addEventListener('appinstalled', () => { $('inst').hidden = true; say('App instalada. Búscala como BTC en tu teléfono') });
 
 /* ---------- Actualizarse sola: compara su versión con la publicada al volver a la app ---------- */
-const VER = '6a376f6ccbe6', VERT = +'1798289800056' || 0; let verAt = 0, verNew = '';
+const VER = '1d512309a3c6', VERT = +'1798290242213' || 0; let verAt = 0, verNew = '';
 const refresh = () => { try { sessionStorage.setItem('btc.ver', verNew) } catch {} location.reload() };
 // solo recarga sin preguntar si no interrumpe nada
 const idle = () => !tool && !draft && !drag && !sel && !big && $('diary').hidden && $('panel').hidden && $('look').hidden && !document.querySelector('dialog[open]') && !document.activeElement?.matches('input,textarea,select');
@@ -1749,7 +1781,7 @@ $('ver').onclick = async () => { const r = await checkVer(false); say(r === null
 addEventListener('visibilitychange', () => { if (!document.hidden && Date.now()-verAt > 3e4) checkVer(true) });
 setInterval(() => { if (!document.hidden) checkVer(false) }, 6e5); setTimeout(() => checkVer(true), 1500);
 
-ui(); frame(); open(tf); day();
+accUi(); ui(); frame(); open(tf); day();
 }
 </script>
 </body></html>
