@@ -1384,5 +1384,22 @@ addEventListener('beforeinstallprompt', e => { e.preventDefault(); ask = e; $('i
 $('inst').onclick = async () => { const e = ask; ask = null; $('inst').hidden = true; if (e){ e.prompt(); await e.userChoice } };
 addEventListener('appinstalled', () => { $('inst').hidden = true; say('App instalada. Búscala como BTC en tu teléfono') });
 
+/* ---------- Actualizarse sola: compara su versión con la publicada al volver a la app ---------- */
+const VER = '__VERSION__', VERT = +'__FECHA__' || 0; let verAt = 0, verNew = '';
+const refresh = () => { try { sessionStorage.setItem('btc.ver', verNew) } catch {} location.reload() };
+// solo recarga sin preguntar si no interrumpe nada
+const idle = () => !tool && !draft && !drag && !sel && !big && $('diary').hidden && $('panel').hidden && $('look').hidden && !document.querySelector('dialog[open]') && !document.activeElement?.matches('input,textarea,select');
+async function checkVer(back){
+  if (!VERT || location.protocol === 'file:') return false; verAt = Date.now();
+  try { const v = (await (await fetch('version.json', {cache:'no-store'})).json()).v; if (!/^[0-9a-f]{12}$/.test(v) || v === VER) return false; verNew = v } catch { return null }
+  let tried = ''; try { tried = sessionStorage.getItem('btc.ver') } catch {}
+  if (back && tried !== verNew && idle()) refresh(); else $('upd').hidden = false; return true;
+}
+$('upd').onclick = refresh; $('verw').hidden = !VERT;
+$('vert').textContent = 'Tienes la del '+new Date(VERT).toLocaleDateString('es-MX', {day:'numeric', month:'long'})+', '+hour(VERT);
+$('ver').onclick = async () => { const r = await checkVer(false); say(r === null ? 'No se pudo revisar. Checa tu internet' : r ? 'Hay una versión nueva' : 'Ya tienes la última versión') };
+addEventListener('visibilitychange', () => { if (!document.hidden && Date.now()-verAt > 3e4) checkVer(true) });
+setInterval(() => { if (!document.hidden) checkVer(false) }, 6e5); setTimeout(() => checkVer(true), 1500);
+
 ui(); frame(); open(tf); day();
 }

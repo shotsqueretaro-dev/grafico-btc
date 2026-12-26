@@ -101,6 +101,7 @@ h1{font-size:13px;line-height:1.3;font-weight:500;color:var(--dim)}
 #wrap.draw,#wrap.draw *{cursor:crosshair!important}
 #wrap.hit,#wrap.hit *{cursor:move!important}
 #hist,#big,#now,#edit,#cancel{position:absolute;z-index:6;background:var(--pan);border:1px solid var(--line);border-radius:10px;box-shadow:0 2px 10px #0003}
+nav,header,#tfs,#wrap,button{-webkit-user-select:none;user-select:none}#wrap input,#wrap textarea{-webkit-user-select:text;user-select:text}#upd{position:fixed;z-index:45;top:10px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);background:var(--ink);color:var(--bg);font-weight:600;border-radius:12px;padding:12px 18px;box-shadow:0 4px 16px #0006}
 #hist{left:54px;bottom:var(--b,40px);display:flex}#hist.off{background:none;border-color:#0000;box-shadow:none}#hist.off button:not(#ojo){display:none}#hist.off #ojo{background:none;opacity:.3}#hist.off #ojo:focus-visible{opacity:1}
 #hist button,#big,#now{width:44px;height:44px;padding:0;display:grid;place-items:center}
 #big,#now{right:var(--r,80px);bottom:var(--b,40px)}#now{bottom:calc(var(--b,40px) + 52px)}
@@ -196,6 +197,7 @@ article:has(.car){display:grid;grid-template:repeat(4,auto) 1fr/minmax(0,1.4fr) 
 <button id="shot"><svg viewBox="0 0 24 24"><path d="M4 8h3.5L9 5h6l1.5 3H20v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Captura</button>
 <button id="td" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M6 3h13v18H6zM6 3v18M10 8h5M10 12h5"/></svg>Day trading</button>
 <button id="lookb" aria-expanded="false" aria-controls="look" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></svg>Ajustes</button></nav>
+<button id="upd" hidden>Hay una versión nueva. Toca para actualizar</button>
 <div id="views"><main id="wrap"><div id="chart"></div><canvas id="ov"></canvas>
 <div id="edit" hidden><button id="mv" aria-label="Mover este cuadro" title="Arrastra para mover"><i></i></button><div id="eb">
 <button id="ec" aria-label="Color" title="Color" aria-expanded="false"><i></i></button>
@@ -275,7 +277,7 @@ article:has(.car){display:grid;grid-template:repeat(4,auto) 1fr/minmax(0,1.4fr) 
 <button id="inst" class="opt" hidden><div>Instalar app<span>Ábrela desde la pantalla de inicio</span></div></button>
 <h3>Colores</h3><div id="pre"></div>
 <label>Velas que suben<input type="color" id="c-up"></label><label>Velas que bajan<input type="color" id="c-down"></label><label>Fondo<input type="color" id="c-bg"></label><label>Líneas de Nueva York<input type="color" id="c-ny"></label>
-<div class="row"><button id="lr">Restablecer colores</button></div></section>
+<div class="row"><button id="lr">Restablecer colores</button></div><div id="verw"><h3>Versión de la app</h3><button id="ver" class="opt"><div>Buscar actualización<span id="vert"></span></div></button></div></section>
 <div id="msg" role="status" hidden></div></div>
 <dialog id="nd" aria-labelledby="nt"><h2 id="nt">Captura lista</h2><div id="n1"><img id="ni" alt="Captura del gráfico">
 <textarea id="nx" placeholder="¿Qué pasó? Por qué entraste, qué viste, qué aprendiste" aria-label="Nota de la captura"></textarea>

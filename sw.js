@@ -1,10 +1,11 @@
-// Solo muestra avisos; no guarda copias de la página, para que siempre se abra la última versión.
+// Muestra avisos y pide la página siempre fresca al abrirla; no guarda copias.
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('notificationclick', e => {
   e.notification.close();
   e.waitUntil(self.clients.matchAll({type:'window', includeUncontrolled:true}).then(c => c[0] ? c[0].focus() : self.clients.openWindow('./')));
 });
+self.addEventListener('fetch', e => { if (e.request.mode === 'navigate') e.respondWith(fetch(e.request.url, {cache:'no-cache', credentials:'same-origin'}).catch(() => fetch(e.request))) });
 // Avisos que llegan con la app cerrada
 self.addEventListener('push', e => e.waitUntil((async () => {
   let m = {}; try { m = e.data.json() } catch {}
