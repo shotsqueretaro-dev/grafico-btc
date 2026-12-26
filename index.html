@@ -102,6 +102,10 @@ h1{font-size:13px;line-height:1.3;font-weight:500;color:var(--dim)}
 #wrap.hit,#wrap.hit *{cursor:move!important}
 #hist,#big,#now,#edit,#cancel{position:absolute;z-index:6;background:var(--pan);border:1px solid var(--line);border-radius:10px;box-shadow:0 2px 10px #0003}
 nav,header,#tfs,#wrap,button{-webkit-user-select:none;user-select:none}#wrap input,#wrap textarea{-webkit-user-select:text;user-select:text}#upd{position:fixed;z-index:45;top:10px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);background:var(--ink);color:var(--bg);font-weight:600;border-radius:12px;padding:12px 18px;box-shadow:0 4px 16px #0006}
+#ojd{position:absolute;z-index:6;top:6px;right:var(--r,80px);width:44px;height:44px;padding:0;display:grid;place-items:center;background:none;opacity:.35}#ojd.some{opacity:.6}#ojd[aria-expanded=true],#ojd:focus-visible{opacity:1}
+#capas{position:absolute;z-index:8;top:52px;right:var(--r,80px);width:min(290px,calc(100% - var(--r,80px) - 8px));max-height:calc(100% - 60px);box-sizing:border-box;display:flex;flex-direction:column;background:var(--pan);border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 28px #0006;overflow:hidden}.ch2{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);flex:none}.ch2 button{min-height:44px}#cap-t{padding:0 14px;font-weight:600}#cap-x{width:44px;padding:0;display:grid;place-items:center}
+#cap-l{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:4px 0}#cap-l button{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:6px 12px 6px 14px;border-radius:0;text-align:left;white-space:normal;background:none!important}#cap-l i{flex:none;width:26px;height:20px;border-radius:4px;border:2px solid var(--c);background:color-mix(in srgb,var(--c) 30%,transparent)}#cap-l i.trade{border:0;background:linear-gradient(#2fb59a 50%,#f0574b 50%)}#cap-l i.text{border:1px solid var(--dim);background:none}#cap-l div{flex:1;min-width:0}#cap-l b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis}#cap-l span{display:block;color:var(--dim);font-size:13px;font-weight:400}#cap-l [aria-pressed=false] i,#cap-l [aria-pressed=false] div{opacity:.45}
+@media(orientation:landscape) and (max-height:520px){#capas{top:4px;right:calc(var(--r,80px) + 48px);max-height:calc(100% - 8px)}}
 #hist{left:54px;bottom:var(--b,40px);display:flex}#hist.off{background:none;border-color:#0000;box-shadow:none}#hist.off button:not(#ojo){display:none}#hist.off #ojo{background:none;opacity:.3}#hist.off #ojo:focus-visible{opacity:1}
 #hist button,#big,#now{width:44px;height:44px;padding:0;display:grid;place-items:center}
 #big,#now{right:var(--r,80px);bottom:var(--b,40px)}#now{bottom:calc(var(--b,40px) + 52px)}
@@ -230,6 +234,8 @@ article:has(.car){display:grid;grid-template:repeat(4,auto) 1fr/minmax(0,1.4fr) 
 <h3>En el gráfico</h3><ul id="list"></ul><p id="none">Todavía no hay dibujos. Elige uno de arriba para empezar.</p>
 <div class="row"><button id="hide">Ocultar</button><button id="clear">Borrar todo</button><button id="pass">Pasar dibujos</button></div>
 </section>
+<button id="ojd" aria-expanded="false" aria-controls="capas" hidden><svg viewBox="0 0 24 24"><path d="M2.5 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="3"/><path id="ojdp" d="M4 4l16 16"/></svg></button>
+<div id="capas" role="group" aria-label="Ver u ocultar dibujos" hidden><div class="ch2"><button id="cap-t"></button><button id="cap-x" aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div id="cap-l"></div></div>
 <div id="hist"><button id="ojo"><svg viewBox="0 0 24 24"><path d="M2.5 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="3"/><path id="ojop" d="M4 4l16 16"/></svg></button><button id="undo2" aria-label="Deshacer" title="Deshacer"><svg viewBox="0 0 24 24"><path d="M9 5 4 10l5 5M4 10h10a5.5 5.5 0 0 1 0 11h-3"/></svg></button><button id="redo2" aria-label="Rehacer" title="Rehacer"><svg viewBox="0 0 24 24"><path d="m15 5 5 5-5 5M20 10H10a5.5 5.5 0 0 0 0 11h3"/></svg></button><button id="mag" aria-label="Imán" title="Imán: ajusta a mechas y cuerpos (M)"><svg viewBox="0 0 24 24"><path d="M5 4h4v8a3 3 0 0 0 6 0V4h4v8a7 7 0 0 1-14 0zM5 8h4M15 8h4"/></svg></button></div>
 <button id="cancel" data-tool="" hidden>Cancelar</button>
 <button id="now" aria-label="Ir al precio actual" title="Ir al precio actual" hidden><svg viewBox="0 0 24 24"><path d="m5 6 6 6-6 6M12 6l6 6-6 6"/></svg></button>
@@ -590,7 +596,7 @@ function render(){
   const P = plot(); $('wrap').style.setProperty('--r', W-P.w+10+'px'); $('wrap').style.setProperty('--b', H-P.h+10+'px'); g.save(); g.beginPath(); g.rect(0,0,P.w,P.h); g.clip();
   { const v = ts.getVisibleLogicalRange(); $('now').hidden = !v || v.to > bars.length-1 && v.from < bars.length-1 && series.priceScale().options().autoScale }
   paintNy(s, P); pills.length = 0;
-  if (!hidden) for (const d of draft ? [...items, draft] : items) paint(d, P);
+  if (!hidden) for (const d of draft ? [...items, draft] : items) if (d === draft || !off_.size || shown_(d)) paint(d, P);
   if (snapped && (tool || drag)){
     const c = px(snapped), t = snapped.l+' '+money(snapped.p); g.font = '600 13px Inter,system-ui,sans-serif'; const w = g.measureText(t).width;
     g.strokeStyle = ink(); g.lineWidth = 2; g.beginPath(); g.arc(c.x,c.y,9,0,7); g.stroke();
@@ -680,7 +686,7 @@ function hit(x, y, touch){
   const s = items.find(d => d.id === sel);
   if (s) for (const h of handles(s)) if (Math.hypot(h.x-x,h.y-y) < m+4) return {d:s, h};
   for (let i = items.length-1; i >= 0; i--){
-    const d = items[i], a = px(d.a), b = d.b && px(d.b);
+    const d = items[i]; if (!shown_(d)) continue; const a = px(d.a), b = d.b && px(d.b);
     if (d.type === 'hline'){ if (Math.abs(a.y-y) < m) return {d} }
     else if (d.type === 'text'){ const t = boxes.get(d.id); if (t && x > a.x-m/2 && x < a.x+t.w+m/2 && y > a.y-m/2 && y < a.y+t.h+m/2) return {d} }
     else if (d.type === 'line' || d.type === 'arrow'){
@@ -761,7 +767,7 @@ function finish(){ const d = draft; if (d.type === 'text' && !d.name) d.name = '
 
 let tap = null, active = null;
 $('wrap').addEventListener('pointerdown', e => {
-  if (e.button || !bars.length || e.target.closest('button,#edit,.pn,#hist') || active !== null && active !== e.pointerId) return;
+  if (e.button || !bars.length || e.target.closest('button,#edit,.pn,#hist,#capas') || active !== null && active !== e.pointerId) return;
   const q = pos(e); if (!inPlot(q)) return; if ($('edit').contains(document.activeElement)) document.activeElement.blur(); panel(false); lookPanel(false);
   if (tool){
     active = e.pointerId; const p = magnet(q, e.pointerType !== 'mouse', tool);
@@ -834,7 +840,8 @@ $('sws').innerHTML = COLORS.map((c,i) => `<button class="sw" data-c="${c}" aria-
 const tools = [...document.querySelectorAll('[data-tool]')];
 tools.forEach(b => b.onclick = () => setTool(b.dataset.tool));
 function ui(){
-  dirty = true; const d = items.find(i => i.id === sel); if (!d) sel = null;
+  dirty = true; const d = items.find(i => i.id === sel); if (!d) sel = null; else if (off_.delete(groupOf(d))) saveOff(); // lo que se dibuja o se elige siempre se ve
+  layersUi();
   tools.forEach(b => b.dataset.tool ? b.setAttribute('aria-pressed', b.dataset.tool === tool) : b.hidden = !tool);
   $('edit').inert = !$('panel').hidden; list();
   $('edit').hidden = !d || hidden; placeBox();
@@ -856,6 +863,32 @@ function ui(){
 }
 /* ---------- Apartado de dibujos ---------- */
 
+/* Ojito de los dibujos: los junta por tipo, nombre y color, y cada grupo se apaga o se prende */
+const off_ = new Set([].concat(store.get('ocultos', [])).filter(k => typeof k === 'string').slice(0, 500)), saveOff = () => store.set('ocultos', [...off_]);
+const groupOf = d => d.type === 'trade' ? 'trade' : d.type === 'text' ? 'text' : d.type+'|'+d.color+'|'+(d.name || '').trim().toLowerCase(), shown_ = d => !off_.has(groupOf(d));
+function tint(c){ // cómo se llama el color y, si es verde o rojo, hacia dónde apunta la zona
+  const [r, g, b] = [1,3,5].map(i => parseInt(c.slice(i, i+2), 16)), M = Math.max(r,g,b), m = M-Math.min(r,g,b); if (m < 28) return M > 128 ? 'Blanco' : 'Negro';
+  const h = ((M === r ? (g-b)/m : M === g ? 2+(b-r)/m : 4+(r-g)/m)*60+360)%360;
+  return h < 20 || h >= 335 ? 'Rojo' : h < 42 ? 'Naranja' : h < 72 ? 'Amarillo' : h < 178 ? 'Verde' : h < 258 ? 'Azul' : h < 300 ? 'Morado' : 'Rosa';
+}
+function groups(){
+  const G = new Map(); for (const d of items){ const k = groupOf(d), q = G.get(k); if (q) q.n++; else G.set(k, {k, d, n:1}) }
+  for (const q of G.values()){ const t = q.d.type, c = tint(q.d.color); q.t = t === 'trade' ? 'Operaciones' : t === 'text' ? 'Textos' : (q.d.name || '').trim() || KIND[t]; q.c = t === 'trade' || t === 'text' ? '' : t === 'zone' && c === 'Verde' ? 'Verde, alcista' : t === 'zone' && c === 'Rojo' ? 'Rojo, bajista' : c }
+  const last = q => q.d.type === 'trade' ? 2 : q.d.type === 'text' ? 1 : 0; return [...G.values()].sort((a,b) => last(a)-last(b) || a.t.localeCompare(b.t, 'es', {numeric:true, sensitivity:'base'}) || b.c.localeCompare(a.c));
+}
+function layers(on){ if (on === !$('capas').hidden) return; $('capas').hidden = !on; if (on){ panel(false); lookPanel(false); sel = null; ui() } $('ojd').setAttribute('aria-expanded', on) }
+function layersUi(){
+  const G = groups(), some = hidden || G.some(q => off_.has(q.k)); $('ojd').hidden = !!tool || !items.length; if ($('ojd').hidden) $('capas').hidden = true;
+  $('ojdp').style.display = some ? '' : 'none'; $('ojd').classList.toggle('some', some); $('ojd').title = 'Ver u ocultar dibujos'; $('ojd').setAttribute('aria-label', some ? 'Ver u ocultar dibujos. Hay ocultos' : 'Ver u ocultar dibujos');
+  if ($('capas').hidden) return; $('cap-t').textContent = some ? 'Mostrar todos' : 'Ocultar todos'; $('cap-t').dataset.on = some ? 1 : '';
+  const y = $('cap-l').scrollTop; $('cap-l').replaceChildren(...G.map(q => { const b = document.createElement('button'), i = document.createElement('i'), t = document.createElement('div'), n = document.createElement('b'), s = document.createElement('span');
+    b.className = 'sx'; b.dataset.k = q.k; b.setAttribute('aria-pressed', !hidden && !off_.has(q.k)); if (q.c) i.style.setProperty('--c', q.d.color); else i.className = q.d.type; n.textContent = q.t; s.textContent = [q.c, q.n > 1 && q.n+' dibujos'].filter(Boolean).join(', ') || '1 dibujo'; t.append(n, s); b.append(i, t); return b })); $('cap-l').scrollTop = y;
+}
+$('ojd').onclick = () => layers($('capas').hidden); $('cap-x').onclick = () => layers(false);
+$('cap-l').onclick = e => { const k = e.target.closest('button')?.dataset.k; if (!k) return;
+  if (hidden){ hidden = false; for (const q of groups()) if (q.k !== k) off_.add(q.k); off_.delete(k) } else if (!off_.delete(k)) off_.add(k); saveOff(); ui(); [...$('cap-l').children].find(b => b.dataset.k === k)?.focus({preventScroll:true}) };
+$('cap-t').onclick = () => { hidden = false; if ($('cap-t').dataset.on) off_.clear(); else for (const q of groups()) off_.add(q.k); saveOff(); ui() };
+addEventListener('pointerdown', e => { if (!$('capas').hidden && !e.target.closest('#capas,#ojd')) layers(false) }, true);
 function panel(on){ if ($('panel').hidden === !on) return; $('panel').hidden = !on; $('open').setAttribute('aria-expanded', on); $('open').setAttribute('aria-pressed', on); ui() }
 function list(){
   if ($('panel').hidden) return; $('tw').hidden = !tpls.length;
@@ -868,7 +901,7 @@ function list(){
   $('list').replaceChildren(...[...items].reverse().map(d => {
     const li = document.createElement('li'), b = document.createElement('button'), x = document.createElement('button'), n = document.createElement('b'), v = document.createElement('span'), t = d.name || KIND[d.type];
     b.className = 'pick'; b.dataset.id = d.id; b.style.setProperty('--c', d.color); b.setAttribute('aria-current', d.id === sel);
-    n.textContent = t; v.textContent = (d.lock ? 'Bloqueado, ' : '')+(d.name ? KIND[d.type]+', ' : '')+(d.type === 'trade' ? (d.fin ? (d.fin.r === 'g' ? 'Ganada' : 'Perdida') : d.b.p > d.a.p ? 'Compra' : 'Venta')+' en '+money(d.a.p) : d.b ? money(Math.min(d.a.p,d.b.p))+' a '+money(Math.max(d.a.p,d.b.p)) : money(d.a.p));
+    n.textContent = t; v.textContent = (shown_(d) ? '' : 'Oculto, ')+(d.lock ? 'Bloqueado, ' : '')+(d.name ? KIND[d.type]+', ' : '')+(d.type === 'trade' ? (d.fin ? (d.fin.r === 'g' ? 'Ganada' : 'Perdida') : d.b.p > d.a.p ? 'Compra' : 'Venta')+' en '+money(d.a.p) : d.b ? money(Math.min(d.a.p,d.b.p))+' a '+money(Math.max(d.a.p,d.b.p)) : money(d.a.p));
     b.append(document.createElement('i'), n, v); b.onclick = () => goTo(d.id);
     x.textContent = 'Borrar'; x.setAttribute('aria-label', 'Borrar '+t); x.style.alignSelf = 'center'; x.onclick = () => { sel = d.id; del() };
     li.append(b, x); return li }));
@@ -942,7 +975,7 @@ $('now').onclick = () => { focus = []; ts.scrollToRealTime(); series.priceScale(
 addEventListener('keydown', e => {
   if (e.target.matches('input,textarea') || document.querySelector('dialog[open]') || !$('diary').hidden) return; const k = e.key.toLowerCase();
   if (e.ctrlKey || e.metaKey){ if (k === 'z'){ e.preventDefault(); e.shiftKey ? step(future,past) : step(past,future) } else if (k === 'y'){ e.preventDefault(); step(future,past) } return }
-  if (k === 'escape'){ panel(false); lookPanel(false); sel = null; setTool('') } else if (k === 'delete' || k === 'backspace') del();
+  if (k === 'escape'){ layers(false); panel(false); lookPanel(false); sel = null; setTool('') } else if (k === 'delete' || k === 'backspace') del();
   else if (k === 'z') setTool('zone'); else if (k === 'l') setTool('line'); else if (k === 'h') setTool('hline'); else if (k === 'a') setTool('arrow'); else if (k === 'o') setTool('trade'); else if (k === 'c') setTool('circle'); else if (k === 't'){ e.preventDefault(); setTool('text') } else if (k === 'm') $('mag').click();
 });
 /* ---------- Pasar dibujos entre dispositivos ---------- */
@@ -1696,7 +1729,7 @@ $('inst').onclick = async () => { const e = ask; ask = null; $('inst').hidden = 
 addEventListener('appinstalled', () => { $('inst').hidden = true; say('App instalada. Búscala como BTC en tu teléfono') });
 
 /* ---------- Actualizarse sola: compara su versión con la publicada al volver a la app ---------- */
-const VER = 'edbd16653b4a', VERT = +'1798288080968' || 0; let verAt = 0, verNew = '';
+const VER = 'ccfe475194d2', VERT = +'1798288621013' || 0; let verAt = 0, verNew = '';
 const refresh = () => { try { sessionStorage.setItem('btc.ver', verNew) } catch {} location.reload() };
 // solo recarga sin preguntar si no interrumpe nada
 const idle = () => !tool && !draft && !drag && !sel && !big && $('diary').hidden && $('panel').hidden && $('look').hidden && !document.querySelector('dialog[open]') && !document.activeElement?.matches('input,textarea,select');

@@ -279,7 +279,7 @@ function render(){
   const P = plot(); $('wrap').style.setProperty('--r', W-P.w+10+'px'); $('wrap').style.setProperty('--b', H-P.h+10+'px'); g.save(); g.beginPath(); g.rect(0,0,P.w,P.h); g.clip();
   { const v = ts.getVisibleLogicalRange(); $('now').hidden = !v || v.to > bars.length-1 && v.from < bars.length-1 && series.priceScale().options().autoScale }
   paintNy(s, P); pills.length = 0;
-  if (!hidden) for (const d of draft ? [...items, draft] : items) paint(d, P);
+  if (!hidden) for (const d of draft ? [...items, draft] : items) if (d === draft || !off_.size || shown_(d)) paint(d, P);
   if (snapped && (tool || drag)){
     const c = px(snapped), t = snapped.l+' '+money(snapped.p); g.font = '600 13px Inter,system-ui,sans-serif'; const w = g.measureText(t).width;
     g.strokeStyle = ink(); g.lineWidth = 2; g.beginPath(); g.arc(c.x,c.y,9,0,7); g.stroke();
@@ -369,7 +369,7 @@ function hit(x, y, touch){
   const s = items.find(d => d.id === sel);
   if (s) for (const h of handles(s)) if (Math.hypot(h.x-x,h.y-y) < m+4) return {d:s, h};
   for (let i = items.length-1; i >= 0; i--){
-    const d = items[i], a = px(d.a), b = d.b && px(d.b);
+    const d = items[i]; if (!shown_(d)) continue; const a = px(d.a), b = d.b && px(d.b);
     if (d.type === 'hline'){ if (Math.abs(a.y-y) < m) return {d} }
     else if (d.type === 'text'){ const t = boxes.get(d.id); if (t && x > a.x-m/2 && x < a.x+t.w+m/2 && y > a.y-m/2 && y < a.y+t.h+m/2) return {d} }
     else if (d.type === 'line' || d.type === 'arrow'){
@@ -450,7 +450,7 @@ function finish(){ const d = draft; if (d.type === 'text' && !d.name) d.name = '
 
 let tap = null, active = null;
 $('wrap').addEventListener('pointerdown', e => {
-  if (e.button || !bars.length || e.target.closest('button,#edit,.pn,#hist') || active !== null && active !== e.pointerId) return;
+  if (e.button || !bars.length || e.target.closest('button,#edit,.pn,#hist,#capas') || active !== null && active !== e.pointerId) return;
   const q = pos(e); if (!inPlot(q)) return; if ($('edit').contains(document.activeElement)) document.activeElement.blur(); panel(false); lookPanel(false);
   if (tool){
     active = e.pointerId; const p = magnet(q, e.pointerType !== 'mouse', tool);
@@ -523,7 +523,8 @@ $('sws').innerHTML = COLORS.map((c,i) => `<button class="sw" data-c="${c}" aria-
 const tools = [...document.querySelectorAll('[data-tool]')];
 tools.forEach(b => b.onclick = () => setTool(b.dataset.tool));
 function ui(){
-  dirty = true; const d = items.find(i => i.id === sel); if (!d) sel = null;
+  dirty = true; const d = items.find(i => i.id === sel); if (!d) sel = null; else if (off_.delete(groupOf(d))) saveOff(); // lo que se dibuja o se elige siempre se ve
+  layersUi();
   tools.forEach(b => b.dataset.tool ? b.setAttribute('aria-pressed', b.dataset.tool === tool) : b.hidden = !tool);
   $('edit').inert = !$('panel').hidden; list();
   $('edit').hidden = !d || hidden; placeBox();
@@ -545,6 +546,32 @@ function ui(){
 }
 /* ---------- Apartado de dibujos ---------- */
 
+/* Ojito de los dibujos: los junta por tipo, nombre y color, y cada grupo se apaga o se prende */
+const off_ = new Set([].concat(store.get('ocultos', [])).filter(k => typeof k === 'string').slice(0, 500)), saveOff = () => store.set('ocultos', [...off_]);
+const groupOf = d => d.type === 'trade' ? 'trade' : d.type === 'text' ? 'text' : d.type+'|'+d.color+'|'+(d.name || '').trim().toLowerCase(), shown_ = d => !off_.has(groupOf(d));
+function tint(c){ // cómo se llama el color y, si es verde o rojo, hacia dónde apunta la zona
+  const [r, g, b] = [1,3,5].map(i => parseInt(c.slice(i, i+2), 16)), M = Math.max(r,g,b), m = M-Math.min(r,g,b); if (m < 28) return M > 128 ? 'Blanco' : 'Negro';
+  const h = ((M === r ? (g-b)/m : M === g ? 2+(b-r)/m : 4+(r-g)/m)*60+360)%360;
+  return h < 20 || h >= 335 ? 'Rojo' : h < 42 ? 'Naranja' : h < 72 ? 'Amarillo' : h < 178 ? 'Verde' : h < 258 ? 'Azul' : h < 300 ? 'Morado' : 'Rosa';
+}
+function groups(){
+  const G = new Map(); for (const d of items){ const k = groupOf(d), q = G.get(k); if (q) q.n++; else G.set(k, {k, d, n:1}) }
+  for (const q of G.values()){ const t = q.d.type, c = tint(q.d.color); q.t = t === 'trade' ? 'Operaciones' : t === 'text' ? 'Textos' : (q.d.name || '').trim() || KIND[t]; q.c = t === 'trade' || t === 'text' ? '' : t === 'zone' && c === 'Verde' ? 'Verde, alcista' : t === 'zone' && c === 'Rojo' ? 'Rojo, bajista' : c }
+  const last = q => q.d.type === 'trade' ? 2 : q.d.type === 'text' ? 1 : 0; return [...G.values()].sort((a,b) => last(a)-last(b) || a.t.localeCompare(b.t, 'es', {numeric:true, sensitivity:'base'}) || b.c.localeCompare(a.c));
+}
+function layers(on){ if (on === !$('capas').hidden) return; $('capas').hidden = !on; if (on){ panel(false); lookPanel(false); sel = null; ui() } $('ojd').setAttribute('aria-expanded', on) }
+function layersUi(){
+  const G = groups(), some = hidden || G.some(q => off_.has(q.k)); $('ojd').hidden = !!tool || !items.length; if ($('ojd').hidden) $('capas').hidden = true;
+  $('ojdp').style.display = some ? '' : 'none'; $('ojd').classList.toggle('some', some); $('ojd').title = 'Ver u ocultar dibujos'; $('ojd').setAttribute('aria-label', some ? 'Ver u ocultar dibujos. Hay ocultos' : 'Ver u ocultar dibujos');
+  if ($('capas').hidden) return; $('cap-t').textContent = some ? 'Mostrar todos' : 'Ocultar todos'; $('cap-t').dataset.on = some ? 1 : '';
+  const y = $('cap-l').scrollTop; $('cap-l').replaceChildren(...G.map(q => { const b = document.createElement('button'), i = document.createElement('i'), t = document.createElement('div'), n = document.createElement('b'), s = document.createElement('span');
+    b.className = 'sx'; b.dataset.k = q.k; b.setAttribute('aria-pressed', !hidden && !off_.has(q.k)); if (q.c) i.style.setProperty('--c', q.d.color); else i.className = q.d.type; n.textContent = q.t; s.textContent = [q.c, q.n > 1 && q.n+' dibujos'].filter(Boolean).join(', ') || '1 dibujo'; t.append(n, s); b.append(i, t); return b })); $('cap-l').scrollTop = y;
+}
+$('ojd').onclick = () => layers($('capas').hidden); $('cap-x').onclick = () => layers(false);
+$('cap-l').onclick = e => { const k = e.target.closest('button')?.dataset.k; if (!k) return;
+  if (hidden){ hidden = false; for (const q of groups()) if (q.k !== k) off_.add(q.k); off_.delete(k) } else if (!off_.delete(k)) off_.add(k); saveOff(); ui(); [...$('cap-l').children].find(b => b.dataset.k === k)?.focus({preventScroll:true}) };
+$('cap-t').onclick = () => { hidden = false; if ($('cap-t').dataset.on) off_.clear(); else for (const q of groups()) off_.add(q.k); saveOff(); ui() };
+addEventListener('pointerdown', e => { if (!$('capas').hidden && !e.target.closest('#capas,#ojd')) layers(false) }, true);
 function panel(on){ if ($('panel').hidden === !on) return; $('panel').hidden = !on; $('open').setAttribute('aria-expanded', on); $('open').setAttribute('aria-pressed', on); ui() }
 function list(){
   if ($('panel').hidden) return; $('tw').hidden = !tpls.length;
@@ -557,7 +584,7 @@ function list(){
   $('list').replaceChildren(...[...items].reverse().map(d => {
     const li = document.createElement('li'), b = document.createElement('button'), x = document.createElement('button'), n = document.createElement('b'), v = document.createElement('span'), t = d.name || KIND[d.type];
     b.className = 'pick'; b.dataset.id = d.id; b.style.setProperty('--c', d.color); b.setAttribute('aria-current', d.id === sel);
-    n.textContent = t; v.textContent = (d.lock ? 'Bloqueado, ' : '')+(d.name ? KIND[d.type]+', ' : '')+(d.type === 'trade' ? (d.fin ? (d.fin.r === 'g' ? 'Ganada' : 'Perdida') : d.b.p > d.a.p ? 'Compra' : 'Venta')+' en '+money(d.a.p) : d.b ? money(Math.min(d.a.p,d.b.p))+' a '+money(Math.max(d.a.p,d.b.p)) : money(d.a.p));
+    n.textContent = t; v.textContent = (shown_(d) ? '' : 'Oculto, ')+(d.lock ? 'Bloqueado, ' : '')+(d.name ? KIND[d.type]+', ' : '')+(d.type === 'trade' ? (d.fin ? (d.fin.r === 'g' ? 'Ganada' : 'Perdida') : d.b.p > d.a.p ? 'Compra' : 'Venta')+' en '+money(d.a.p) : d.b ? money(Math.min(d.a.p,d.b.p))+' a '+money(Math.max(d.a.p,d.b.p)) : money(d.a.p));
     b.append(document.createElement('i'), n, v); b.onclick = () => goTo(d.id);
     x.textContent = 'Borrar'; x.setAttribute('aria-label', 'Borrar '+t); x.style.alignSelf = 'center'; x.onclick = () => { sel = d.id; del() };
     li.append(b, x); return li }));
@@ -631,7 +658,7 @@ $('now').onclick = () => { focus = []; ts.scrollToRealTime(); series.priceScale(
 addEventListener('keydown', e => {
   if (e.target.matches('input,textarea') || document.querySelector('dialog[open]') || !$('diary').hidden) return; const k = e.key.toLowerCase();
   if (e.ctrlKey || e.metaKey){ if (k === 'z'){ e.preventDefault(); e.shiftKey ? step(future,past) : step(past,future) } else if (k === 'y'){ e.preventDefault(); step(future,past) } return }
-  if (k === 'escape'){ panel(false); lookPanel(false); sel = null; setTool('') } else if (k === 'delete' || k === 'backspace') del();
+  if (k === 'escape'){ layers(false); panel(false); lookPanel(false); sel = null; setTool('') } else if (k === 'delete' || k === 'backspace') del();
   else if (k === 'z') setTool('zone'); else if (k === 'l') setTool('line'); else if (k === 'h') setTool('hline'); else if (k === 'a') setTool('arrow'); else if (k === 'o') setTool('trade'); else if (k === 'c') setTool('circle'); else if (k === 't'){ e.preventDefault(); setTool('text') } else if (k === 'm') $('mag').click();
 });
 /* ---------- Pasar dibujos entre dispositivos ---------- */
