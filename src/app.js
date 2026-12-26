@@ -278,7 +278,7 @@ function render(){
   if (!s) return;
   const P = plot(); $('wrap').style.setProperty('--r', W-P.w+10+'px'); $('wrap').style.setProperty('--b', H-P.h+10+'px'); g.save(); g.beginPath(); g.rect(0,0,P.w,P.h); g.clip();
   { const v = ts.getVisibleLogicalRange(); $('now').hidden = !v || v.to > bars.length-1 && v.from < bars.length-1 && series.priceScale().options().autoScale }
-  paintNy(s, P);
+  paintNy(s, P); pills.length = 0;
   if (!hidden) for (const d of draft ? [...items, draft] : items) paint(d, P);
   if (snapped && (tool || drag)){
     const c = px(snapped), t = snapped.l+' '+money(snapped.p); g.font = '600 13px Inter,system-ui,sans-serif'; const w = g.measureText(t).width;
@@ -301,17 +301,20 @@ function textLines(d, P){
     out.push(s) }
   return {f, out, w:Math.max(...out.map(l => g.measureText(l).width))+20, h:out.length*f*1.35+14};
 }
-function pill(t, x, y, bg, fg, P){
-  g.font = '600 13px Inter,system-ui,sans-serif'; const w = g.measureText(t).width+14, l = Math.max(4, Math.min(x-w/2, P.w-w-4));
+const pills = []; // dónde quedó cada letrero, para poder tocarlo
+const pillAt = q => hidden ? null : [...pills].reverse().find(p => q.x > p.x-6 && q.x < p.x+p.w+6 && Math.abs(q.y-p.y) < 18)?.id;
+function pill(t, x, y, bg, fg, P, id){
+  g.font = '600 13px Inter,system-ui,sans-serif'; const w = g.measureText(t).width+14, l = Math.max(4, Math.min(x-w/2, P.w-w-4)); if (id) pills.push({id, x:l, y, w});
   g.fillStyle = bg; g.beginPath(); g.roundRect(l, y-11, w, 22, 5); g.fill(); g.fillStyle = fg; g.fillText(t, l+7, y+4.5);
 }
 function paintTrade(d, a, b, on, P){
   const s = series.priceToCoordinate(d.s), x = Math.min(a.x,b.x), w = Math.abs(a.x-b.x), m = x+w/2, p = plan(d), up = b.y < a.y ? -1 : 1; if (s === null) return;
   for (const [y, c] of [[b.y,'#2fb59a'],[s,'#f0574b']]){ g.fillStyle = g.strokeStyle = c; g.globalAlpha = .2; g.fillRect(x, Math.min(a.y,y), w, Math.abs(a.y-y)); g.globalAlpha = 1; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x,y); g.lineTo(x+w,y); g.stroke() }
-  g.strokeStyle = ink(); g.lineWidth = on ? 2 : 1.5; g.beginPath(); g.moveTo(x,a.y); g.lineTo(x+w,a.y); g.stroke();
-  const f = d.fin?.r; if (f !== 'p') pill((f ? 'Ganaste ' : 'Ganas ')+usd(p.gain)+(f ? '' : ' en '+money(d.b.p)), m, b.y+up*20, '#2fb59a', '#06231d', P);
-  if (f !== 'g') pill((f ? 'Perdiste ' : 'Pierdes ')+usd(p.risk)+(f ? '' : ' en '+money(d.s)), m, s-up*20, '#f0574b', '#2b0704', P);
-  pill((d.fin ? d.fin.c === 'f' ? 'Fondeo, ' : '' : isF() ? acc.nombre.slice(0,18)+', ' : '')+(p.over ? 'mínimo' : LEVELS[p.n].toLowerCase()).replace(/^./, c => (d.fin ? d.fin.c === 'f' : isF()) ? c : c.toUpperCase())+', '+(d.fin ? d.fin.q ? lots(p.q, d.fin.l || 1, d.fin.c === 'f')+', ' : '' : acc.btc === false ? '' : lots(p.q)+', ')+'1:'+p.rr.toFixed(2), m, a.y+up*20, ink(), look.bg, P); g.strokeStyle = ink();
+  g.strokeStyle = ink(); g.lineWidth = on ? 2 : 1.5; g.beginPath(); g.moveTo(x,a.y); g.lineTo(x+w,a.y); g.stroke(); if (d.lim) return;
+  const f = d.fin?.r; if (f !== 'p') pill((f ? 'Ganaste ' : 'Ganas ')+usd(p.gain)+(f ? '' : ' en '+money(d.b.p)), m, b.y+up*20, '#2fb59a', '#06231d', P, d.id);
+  if (f !== 'g') pill((f ? 'Perdiste ' : 'Pierdes ')+usd(p.risk)+(f ? '' : ' en '+money(d.s)), m, s-up*20, '#f0574b', '#2b0704', P, d.id);
+  const F = d.fin ? d.fin.c === 'f' : isF(), t = [F && (d.fin ? 'Fondeo' : acc.nombre.slice(0,18)), p.over ? 'mínimo' : p.man ? '' : LEVELS[p.n].toLowerCase(), d.fin ? d.fin.q && lots(p.q, d.fin.l || 1, F) : acc.btc !== false && lots(p.q), '1:'+p.rr.toFixed(2)].filter(Boolean).join(', ');
+  pill(F ? t : t.replace(/^./, c => c.toUpperCase()), m, a.y+up*20, ink(), look.bg, P, d.id); g.strokeStyle = ink();
 }
 function paintMark(d, a, b, on, P){ // flecha, círculo y texto
   if (d.type === 'text'){
@@ -448,7 +451,7 @@ function finish(){ const d = draft; if (d.type === 'text' && !d.name) d.name = '
 let tap = null, active = null;
 $('wrap').addEventListener('pointerdown', e => {
   if (e.button || !bars.length || e.target.closest('button,#edit,.pn,#hist') || active !== null && active !== e.pointerId) return;
-  const q = pos(e); if (!inPlot(q)) return; if (document.activeElement === $('name')) $('name').blur(); panel(false); lookPanel(false);
+  const q = pos(e); if (!inPlot(q)) return; if ($('edit').contains(document.activeElement)) document.activeElement.blur(); panel(false); lookPanel(false);
   if (tool){
     active = e.pointerId; const p = magnet(q, e.pointerType !== 'mouse', tool);
     if (draft){ draft.b = p; draft.second = true }
@@ -477,6 +480,7 @@ addEventListener('pointermove', e => {
   if (tool && e.pointerType === 'mouse' && inPlot(q)){ magnet(q, false, tool); dirty = true }
   if (!tool && e.pointerType === 'mouse' && !e.buttons){ const h = inPlot(q) && e.target.closest('#chart') && grab(q.x,q.y); $('wrap').classList.toggle('hit', !!h && !h.soft) }
 });
+function tapPill(q){ const id = pillAt(q), d = id && items.find(i => i.id === id); if (!d || d.fin || d.lock) return; if (sel !== id){ sel = id; ui() } if (sub !== 'm') setSub('m') } // tocar un letrero abre el tamaño
 function up(e){
   const q = pos(e);
   if (active === e.pointerId){
@@ -485,8 +489,8 @@ function up(e){
     if (draft){
       const far = Math.hypot(q.x-tap.x,q.y-tap.y) > 6;
       if (ONE[draft.type] || draft.type === 'trade' || far || draft.second){ delete draft.second; finish() } else say('Ahora marca el segundo punto');
-    } else if (drag){ freeze(false); const m = drag; drag = null; if (m.moved) commit(m.before); else ui() }
-  } else if (tap && !tool && e.type === 'pointerup' && Math.hypot(q.x-tap.x,q.y-tap.y) < 6){ sel = tap.id; ui() }
+    } else if (drag){ freeze(false); const m = drag; drag = null; if (m.moved) commit(m.before); else { ui(); tapPill(q) } }
+  } else if (tap && !tool && e.type === 'pointerup' && Math.hypot(q.x-tap.x,q.y-tap.y) < 6){ sel = pillAt(tap) || tap.id; ui(); tapPill(q) }
   tap = null;
 }
 addEventListener('pointerup', up); addEventListener('pointercancel', up);
@@ -496,7 +500,7 @@ function paintTfs(){ for (const b of $('tfs').children) b.setAttribute('aria-pre
 $('tfs').innerHTML = TFS.map((t,i) => `<button data-tf="${t[0]}" aria-label="${t[1]}">${SHORT[i]}</button>`).join('');
 $('tfs').onclick = e => { const b = e.target.closest('button'); if (b && b.dataset.tf !== tf[0]){ if (draft) setTool(''); open(TFS.find(t => t[0] === b.dataset.tf)) } };
 let sub = '';
-function setSub(v){ sub = sub === v ? '' : v; for (const [k, e, b] of [['c','e1','ec'],['t','e2','et'],['x','e3','ex'],['r','e4','er'],['p','e5','ep']]){ $(e).hidden = sub !== k; $(b).setAttribute('aria-expanded', sub === k) } }
+function setSub(v){ sub = sub === v ? '' : v; for (const [k, e, b] of [['c','e1','ec'],['t','e2','et'],['x','e3','ex'],['r','e4','er'],['p','e5','ep'],['m','e6','elo']]){ $(e).hidden = sub !== k; $(b).setAttribute('aria-expanded', sub === k) } }
 $('pos').innerHTML = Array.from({length:9}, (_, i) => `<button data-p="${i}" aria-label="${['Arriba','En medio','Abajo'][Math.floor(i/3)]} ${['izquierda','centro','derecha'][i%3]}"><i></i></button>`).join('');
 $('sws').innerHTML = COLORS.map((c,i) => `<button class="sw" data-c="${c}" aria-label="Color ${i+1}" style="--c:${c}"><i></i></button>`).join('');
 const tools = [...document.querySelectorAll('[data-tool]')];
@@ -615,14 +619,16 @@ $('cl').onclick = () => $('dlg').close();
 $('empty').onclick = () => { $('code').value = ''; $('code').focus() };
 $('cp').onclick = async () => { try { await navigator.clipboard.writeText($('code').value); $('dm').textContent = 'Copiado' } catch { $('code').focus(); $('code').select(); $('dm').textContent = 'Texto seleccionado: cópialo desde el menú' } };
 const okPt = q => q && Number.isFinite(q.t) && Number.isFinite(q.p);
+// tamaño puesto a mano: m dólares a perder, o l lotes fijos; c es la cuenta donde vale
+const cleanMan = o => { const k = o && ['m','l'].find(k => +o[k] > 0 && +o[k] <= 1e9); return k && typeof o.c === 'string' && /^[a-z0-9]{1,16}$/.test(o.c) ? {man:{c:o.c, [k]:+o[k]}} : {} };
 function cleanItem(d){
   if (!d || typeof d.id !== 'string' || !KIND[d.type] || !hex.test(d.color)) return null;
   const base = {id:d.id, type:d.type, color:d.color, name:String(d.name || '').slice(0, d.type === 'text' ? 300 : 40), ...(Number.isInteger(d.pos) && d.pos > 0 && d.pos < 9 ? {pos:d.pos} : {}), ...(d.type === 'text' && [1,2].includes(d.size) ? {size:d.size} : {}), ...(d.type === 'zone' && [1,2,3].includes(d.ext) ? {ext:d.ext} : {})};
   if (d.id.startsWith('t_')) return base; // plantilla: solo estilo
   if (!okPt(d.a) || !ONE[d.type] && !okPt(d.b)) return null;
   if (d.type === 'trade' && !((d.s-d.a.p)*(d.b.p-d.a.p) < 0)) return null;
-  const f = d.type === 'trade' && d.fin && cleanRes(d.fin.r) && {r:d.fin.r, g:cleanUsd(d.fin.g), k:cleanUsd(d.fin.k), q:+d.fin.q || 0, n:[0,1,2,3,4].includes(d.fin.n) ? d.fin.n : 0, l:+d.fin.l > 0 ? +d.fin.l : 1, c:cleanKind(d.fin.c)};
-  return {...base, ...(d.lock === true ? {lock:true} : {}), ...(d.mute === true ? {mute:true} : {}), a:{t:d.a.t,p:d.a.p}, ...(ONE[d.type] ? {} : {b:{t:d.b.t,p:d.b.p}}), ...(d.type === 'trade' ? {s:d.s, ...(f ? {fin:f} : {})} : {})};
+  const f = d.type === 'trade' && d.fin && cleanRes(d.fin.r) && {r:d.fin.r, g:cleanUsd(d.fin.g), k:cleanUsd(d.fin.k), q:+d.fin.q || 0, n:[0,1,2,3,4].includes(d.fin.n) ? d.fin.n : 0, l:+d.fin.l > 0 ? +d.fin.l : 1, c:cleanKind(d.fin.c), ...(d.fin.x === 1 ? {x:1} : {})};
+  return {...base, ...(d.lock === true ? {lock:true} : {}), ...(d.mute === true ? {mute:true} : {}), a:{t:d.a.t,p:d.a.p}, ...(ONE[d.type] ? {} : {b:{t:d.b.t,p:d.b.p}}), ...(d.type === 'trade' ? {s:d.s, ...(d.lim === true ? {lim:true} : {}), ...cleanMan(d.man), ...(f ? {fin:f} : {})} : {})};
 }
 $('ld').onclick = () => {
   let a; try { a = JSON.parse($('code').value).map(cleanItem) } catch {}
@@ -636,6 +642,16 @@ const LEVELS = ['Conservador','Mediano','Extremo','All in','Moderado']; // Moder
 const rank = n => [0,4,1,2,3].indexOf(n);
 // ajuste automático: hasta qué banco, porcentajes de cada nivel, pérdida máxima por día y total
 const TIERS = [[100,[5,10,20],20,40],[500,[2,5,10],10,20],[5000,[1,2,5],5,10],[Infinity,[.5,1,2],5,10]];
+// Estadísticas en dólares o pesos. Todo se guarda en dólares; aquí solo cambia cómo se ve, con el tipo de cambio actual
+let coin = store.get('moneda', 'd') === 'm' ? 'm' : 'd', fx = store.get('fx', null), fxTry = 0; if (!(fx?.v > 5 && fx.v < 100)) fx = null;
+const cash = () => { const m = coin === 'm' && fx && part === 'e' ? fx.v : 1; return {usd:v => usd(v*m), signed:v => signed(v*m), short:v => short(v*m), mx:m !== 1} };
+async function rate(){
+  if (Date.now()-Math.max(fx?.t || 0, fxTry) < 6e5) return; fxTry = Date.now();
+  for (const h of ['https://data-api.binance.vision','https://api.binance.com']){
+    try { const v = +(await (await fetch(h+'/api/v3/ticker/price?symbol=USDTMXN', {signal:AbortSignal.timeout(8000)})).json()).price;
+      if (v > 5 && v < 100){ fx = {v, t:Date.now()}; store.set('fx', fx); if (part === 'e' && !$('diary').hidden && !setup) draw(); return } } catch {}
+  }
+}
 const usd = v => '$'+money(Math.abs(v)), signed = v => (v < 0 ? '−' : '+')+usd(v), cls = v => v > 0 ? 'pos' : v < 0 ? 'neg' : '';
 function num(t){ // acepta 49,500.25 y también 49500,25
   t = String(t).replace(/[^\d.,]/g,''); if (!t.includes('.') && /,\d{1,2}$/.test(t) && t.split(',').length === 2) t = t.replace(',', '.'); return +t.replace(/,/g,'') || 0 }
@@ -700,7 +716,7 @@ function goal(i, c = acc){ // cuánto falta y a qué ritmo, según el plazo eleg
   const w = c.auto ? PCT[i] : c.niveles[i], days = workDays((i === c.nivel && c.ini ? c.ini : Date.now())+z[0]*864e5), risk = p.room*w/100;
   return {name:z[1], days, rest, day:days ? rest/days : 0, risk, wins:Math.ceil(rest/(risk*2)-1e-9), stops:Math.ceil(100/w-1e-9), td:p.td};
 }
-function light(c){ // semáforo: verde, amarillo o rojo según el margen que queda
+function light(c){ const {usd} = cash(); // semáforo: verde, amarillo o rojo según el margen que queda
   const p = prop(c), r = p.room/c.total;
   if (p.dead) return {k:'bad', t:'Cuenta perdida'}; if (r <= .25+1e-9) return {k:'bad', t:`Peligro: a ${usd(p.room)} de perderla`};
   if (p.dia && p.left <= .005) return {k:'mid', t:'Límite de hoy alcanzado'}; if (r < .6) return {k:'mid', t:`Con cuidado: te quedan ${usd(p.room)}`};
@@ -710,12 +726,14 @@ const cap = () => isF() ? prop().room : Math.max(0, bank()); // lo que de verdad
 const rules = () => { if (isF()) return {niveles:acc.auto ? PCT : acc.niveles}; if (!acc.auto) return acc; const [, niveles, dia, total] = TIERS.find(t => bank() < t[0]); return {niveles, dia, total} };
 const pctOf = n => n === 3 ? 100 : rules().niveles[n];
 // cuánto arriesgas define el tamaño: pérdida permitida entre la distancia al stop
-function plan(d, n = acc.nivel){
-  const dist = Math.abs(d.a.p-d.s), rr = Math.abs(d.b.p-d.a.p)/dist; if (d.fin) return {risk:d.fin.k, gain:d.fin.g, q:d.fin.q, n:d.fin.n, rr};
+const manual = d => d.man?.c === myId() ? d.man : null;
+function plan(d, n){
+  const M = n === undefined ? manual(d) : null, man = !!M; n ??= acc.nivel;
+  const dist = Math.abs(d.a.p-d.s), rr = Math.abs(d.b.p-d.a.p)/dist; if (d.fin) return {risk:d.fin.k, gain:d.fin.g, q:d.fin.q, n:d.fin.n, rr, man:d.fin.x === 1};
   // el broker solo acepta múltiplos del lote mínimo: se redondea hacia abajo y los dólares salen del lote real
-  const max = n === 3 && isF() ? leftToday(stats()) : cap()*pctOf(n)/100, one = dist*acc.lote; if (acc.btc === false) return {risk:max, gain:max*rr, q:max/dist, n, rr, max, over:false};
+  const max = M?.m ? M.m : M && acc.btc !== false ? dist*acc.lote*M.l : n === 3 && isF() ? leftToday(stats()) : cap()*pctOf(n)/100, one = dist*acc.lote; if (acc.btc === false) return {risk:max, gain:max*rr, q:max/dist, n, rr, max, man, over:false};
   const k = Math.min(Math.floor(max/one/acc.paso+(n === 3 ? 1e-9 : .005)), acc.tope ? Math.max(1, Math.floor(acc.tope/acc.paso)) : Infinity), q = max ? Math.max(1, k)*acc.paso*acc.lote : 0;
-  return {risk:q*dist, gain:q*dist*rr, q, n, rr, max, over:max > 0 && k < 1};
+  return {risk:q*dist, gain:q*dist*rr, q, n, rr, max, man, over:max > 0 && k < 1};
 }
 const lots = (q, size = acc.lote, f = isF()) => { const l = Math.round(q/size*1e6)/1e6; return l.toLocaleString('es-MX', {maximumFractionDigits:6})+(f ? ' contrato' : ' lote')+(l === 1 ? '' : 's') };
 function newTrade(d){ // tamaño inicial según lo que se ve en pantalla: objetivo al doble del stop
@@ -731,13 +749,41 @@ function moveTrade(d, o, k, p){
   else { d.b.p = p.p; d.s = e+Math.abs(o.s-e)*(p.p > e ? -1 : 1) }
 }
 function tradeUi(d){
-  const t = d.type === 'trade', open = t && !d.fin; for (const k of ['ep','ef','er']) $(k).hidden = !open;
+  const t = d.type === 'trade', open = t && !d.fin; for (const k of ['ep','ef','er','elo']) $(k).hidden = !open;
+  $('esl').hidden = !t; $('esl').setAttribute('aria-pressed', !!d.lim); $('eslp').style.display = d.lim ? 'none' : ''; $('esl').title = d.lim ? 'Mostrar letreros' : 'Quitar letreros'; $('esl').setAttribute('aria-label', $('esl').title); $('elo').disabled = !!d.lock;
   $('ec').hidden = $('et').hidden = $('es').hidden = t; if (t) $('ex').hidden = true; $('ek').hidden = t && !open; $('ef').disabled = !!d.lock; $('ep').disabled = !!d.lock;
-  if (sub && (t ? !open || 'ctx'.includes(sub) : 'rp'.includes(sub))) setSub(sub);
-  if (!open) return; const p = plan(d), [g1, p1] = $('e4').children;
+  if (sub && (t ? !open || 'ctx'.includes(sub) : 'rpm'.includes(sub))) setSub(sub);
+  if (!open) return; sizeUi(d); const p = plan(d), [g1, p1] = $('e4').children;
   g1.innerHTML = `Tocó objetivo <span class="nb">${signed(p.gain)}</span>`; p1.innerHTML = `Tocó stop <span class="nb">${signed(-p.risk)}</span>`;
   if (!$('e5').contains(document.activeElement)){ $('p-e').value = money(d.a.p); $('p-s').value = money(d.s); $('p-t').value = money(d.b.p) }
 }
+// Tamaño a mano: dólares a perder o lotes, con lo que de verdad acepta el broker
+function sizeUi(d){
+  const p = plan(d), M = manual(d), F = isF(), B = cap(), no = acc.btc === false, st = acc.paso*acc.lote, one = p.risk/(p.q || 1), l = p.q/acc.lote, a = document.activeElement;
+  if (a !== $('m-u')) $('m-u').value = money(M?.m || p.risk); if (a !== $('m-l')) $('m-l').value = Math.round(l*1e6)/1e6;
+  $('m-lw').hidden = no; $('m-lt').textContent = F ? 'Contratos' : 'Lotes'; $('m-a').disabled = p.q <= st*1.001; $('m-b').disabled = !!acc.tope && l+acc.paso > acc.tope*1.0001;
+  const T = M?.m, off = T && !no && Math.abs(p.risk-T) > Math.max(.01, T*.006), pc = B > 0 ? (p.risk/B*100).toLocaleString('es-MX', {maximumFractionDigits:p.risk/B < .1 ? 2 : 0})+'% '+(F ? 'del margen que te queda' : 'de tu banco') : '';
+  $('m-t').innerHTML = (off ? p.over ? `Con este stop el mínimo es ${lots(p.q)}. ` : `No hay un lotaje de ${usd(T)} exactos con este stop. ` : '')+`Pierdes <b>${usd(p.risk)}</b>${pc ? `, ${pc}` : ''}. Ganas <b>${usd(p.gain)}</b>.`+(p.risk > B+.005 ? ` <span class="neg">Es más de lo que ${F ? 'tu cuenta aguanta' : 'tienes'}.</span>` : '');
+  const more = off && p.risk < T && !$('m-b').disabled, stop = off && d.a.p+Math.sign(d.s-d.a.p)*T/p.q;
+  $('m-1').hidden = !more; if (more) $('m-1').innerHTML = `Usar ${lots(p.q+st)}<span>Pierdes ${usd(one*(p.q+st))}</span>`;
+  $('m-2').hidden = !(stop > 0); if (stop > 0){ $('m-2').innerHTML = `Mover stop a ${money(stop)}<span>Pierdes ${usd(T)} con ${lots(p.q)}</span>`; $('m-2').dataset.s = stop }
+  $('m-0').hidden = !M; $('m-0').textContent = 'Volver a '+LEVELS[acc.nivel].toLowerCase();
+}
+let sizeWas = null; // mientras escribe se ve en vivo; al terminar cuenta como un solo cambio
+for (const [id, k] of [['m-u','m'],['m-l','l']]){
+  $(id).onfocus = e => { const d = items.find(i => i.id === sel); sizeWas = d ? {id:d.id, man:d.man, txt:e.target.value} : null; setTimeout(() => e.target.select(), 0) };
+  $(id).oninput = e => { const d = sizeWas && items.find(i => i.id === sizeWas.id), v = num(e.target.value); if (!d) return; if (v > 0) Object.assign(d, cleanMan({c:myId(), [k]:v})); else if (sizeWas.man) d.man = sizeWas.man; else delete d.man; dirty = true; sizeUi(d) };
+  $(id).onblur = e => { const w = sizeWas, d = w && items.find(i => i.id === w.id); sizeWas = null; if (!d) return; let man = d.man; if (w.man) d.man = w.man; else delete d.man;
+    if (e.target.value === w.txt || !(num(e.target.value) > 0)) return void ui(); if (k === 'l') man = {c:myId(), l:Math.max(1, Math.round(man.l/acc.paso))*acc.paso}; commit(copy(items)); Object.assign(d, cleanMan(man)); save() };
+  $(id).onkeydown = e => { if (e.key === 'Enter' || e.key === 'Escape'){ e.preventDefault(); e.target.blur() } };
+}
+const setLots = l => change(d => Object.assign(d, cleanMan({c:myId(), l:Math.round(l/acc.paso)*acc.paso})));
+const lotsNow = () => { const d = items.find(i => i.id === sel); return d ? plan(d).q/acc.lote : 0 };
+$('m-a').onclick = () => setLots(Math.max(acc.paso, lotsNow()-acc.paso)); $('m-b').onclick = $('m-1').onclick = () => setLots(lotsNow()+acc.paso);
+$('m-2').onclick = e => { const s = +e.currentTarget.dataset.s; change(d => { d.s = Math.round(s*100)/100 }) };
+$('m-0').onclick = () => change(d => { delete d.man });
+$('elo').onclick = () => setSub('m');
+$('esl').onclick = () => { change(d => { if (d.lim) delete d.lim; else d.lim = true }); if (items.find(i => i.id === sel)?.lim) say('Letreros ocultos. Toca la operación para volver a mostrarlos') };
 $('ep').onclick = () => setSub('p'); $('er').onclick = () => { ui(); setSub('r') };
 $('ef').onclick = () => change(d => { const e = d.a.p; d.b.p = 2*e-d.b.p; d.s = 2*e-d.s });
 $('p-ok').onclick = () => {
@@ -750,9 +796,9 @@ $('e4').onclick = async e => { // cierra la operación: congela sus números y c
   const r = e.target.closest('button')?.dataset.r, d = items.find(i => i.id === sel); if (!r || !d || closing) return; closing = true;
   try { await ready; if (!base) return say('Este navegador no permite guardar notas');
     const p = plan(d); if (!(p.risk > 0)) return say('Ya no tienes margen en esta cuenta. Revísalo en Day trading, Riesgo');
-    change(d => d.fin = {r, g:cleanUsd(p.gain), k:cleanUsd(p.risk), q:acc.btc === false ? 0 : p.q, n:p.n, l:acc.lote, c:isF() ? 'f' : 'p'});
+    change(d => d.fin = {r, g:cleanUsd(p.gain), k:cleanUsd(p.risk), q:acc.btc === false ? 0 : p.q, n:p.n, l:acc.lote, c:isF() ? 'f' : 'p', ...(p.man ? {x:1} : {})});
     if (await snap({res:r, monto:cleanUsd(r === 'g' ? p.gain : p.risk), riesgo:cleanUsd(p.risk), op:d.id}) !== true) step(past, future);
-    else if (acc.nivel === 3) setAcc({nivel:0}); // el all in vale para una sola operación
+    else if (acc.nivel === 3 && !p.man) setAcc({nivel:0}); // el all in vale para una sola operación
   } finally { closing = false }
 };
 
@@ -773,9 +819,10 @@ function stats(){
 const pct = v => (Math.round(v*10)/10).toLocaleString('es-MX')+'%';
 const esc = t => String(t).replace(/[&<>"]/g, c => '&#'+c.charCodeAt(0)+';');
 let setup = false, wiz = {};
-function drawCt(){ for (const b of $('ct').children){ const c = b.dataset.c, n = book.cuentas.length; b.setAttribute('aria-pressed', c === book.usa); const v = c === 'p' && total('p'); b.lastChild.textContent = c === 'f' ? n ? n+(n === 1 ? ' cuenta' : ' cuentas') : 'Agregar' : (v < 0 ? '−' : '')+usd(v) } drawVl() }
+function drawCt(){ const {usd} = cash(); for (const b of $('ct').children){ const c = b.dataset.c, n = book.cuentas.length; b.setAttribute('aria-pressed', c === book.usa); const v = c === 'p' && total('p'); b.lastChild.textContent = c === 'f' ? n ? n+(n === 1 ? ' cuenta' : ' cuentas') : 'Agregar' : (v < 0 ? '−' : '')+usd(v) } drawVl() }
 $('ct').onclick = e => { const c = e.target.closest('button')?.dataset.c; if (!c || c === book.usa && !setup) return; setup = false; wiz = {}; flip = ''; month = null; setBook({usa:c}); $('diary').scrollTop = 0; draw() };
 function drawVl(){
+  const {usd} = cash();
   const show = part !== 'd' && isF() && !setup; $('vl').hidden = !show; if (!show) return;
   $('vl').innerHTML = book.cuentas.map(c => { const q = prop(c), v = total(c.id); return `<button data-id="${c.id}" aria-pressed="${c.id === acc.id}"><span>${esc(c.nombre)}</span><b>${v < 0 ? '−' : ''}${usd(v)}</b><em>${q.dead ? 'Cuenta perdida' : 'Te quedan '+usd(q.room)}</em></button>` }).join('')+'<button data-new><b>Agregar cuenta</b></button>';
 }
@@ -806,7 +853,7 @@ $('vf').onclick = e => { const b = e.target.closest('button'), d = b?.dataset; i
 $('r-new').onclick = e => { const b = e.currentTarget; if (!b.dataset.si){ b.dataset.si = 1; b.textContent = 'Sí, quitar '+acc.nombre; return say('Tus notas se quedan en el diario') } const id = acc.id; setBook({cuentas:book.cuentas.filter(c => c.id !== id)}); $('diary').scrollTop = 0; draw() };
 $('r-sigue').onclick = () => { setAcc({sigue:!acc.sigue}); draw() };
 function drawStats(){
-  partShow();
+  partShow(); rate(); const {usd, signed, mx} = cash();
   const S = stats(), end = S.pts[S.pts.length-1].v, net = end-acc.banco, now = end-(acc.retiros || 0), no = S.t.length-S.m.length;
   const kp = [['Win rate', S.t.length ? pct(S.wr) : '–'], ['Operaciones', S.t.length], ['Factor de ganancia', S.pf === null ? '–' : S.pf.toFixed(2)], ['Ganancia / pérdida media', S.aw && S.al ? (S.aw/S.al).toFixed(2) : '–'],
     ['Ganancia media', S.aw ? signed(S.aw) : '–', 1], ['Pérdida media', S.al ? signed(-S.al) : '–', -1], ['Mejor día', S.best ? signed(S.best) : '–', 1], ['Peor día', S.worst ? signed(S.worst) : '–', -1],
@@ -821,7 +868,7 @@ ${dia ? rule('Pérdida de hoy', L, dia, usd(L)+' de '+usd(dia), sD, uD >= 1-1e-9
 ${F && acc.cons ? rule('Consistencia', uC, 1, 'Mejor día '+usd(S.best)+(cMax ? ' de '+usd(cMax) : ''), uC > 1+1e-9 ? 'bad' : uC >= .75 ? 'mid' : 'ok', uC > 1+1e-9 ? `<b>Te pasaste del ${acc.cons} %.</b> Ahora necesitas ganar ${usd(meta)} en total.` : uC >= .75 ? '<b>Con cuidado.</b> No ganes mucho más en un solo día.' : `<b>Vas bien.</b> Ningún día debe pasar del ${acc.cons} %.`) : ''}
 ${meta && (metaBase || !F) ? rule('Meta de ganancia', net, meta, usd(Math.max(0,net))+' de '+usd(meta), net >= meta-.005 ? 'ok' : '', net >= meta-.005 ? '<b>Meta lograda.</b>'+(F ? ' Confirma con tu empresa los días mínimos y las demás reglas.' : '') : 'Te faltan '+usd(meta-net)+'.') : ''}
 ${plan2 ? `<p class="st"><b>Plan de ${plan2.name}.</b> ${plan2.days ? `Quedan ${plan2.days} ${plan2.days === 1 ? 'día hábil' : 'días hábiles'}: busca ${usd(plan2.day)} por día. Hoy llevas ${signed(plan2.td)}.` : 'Se acabó el plazo. Elige otro en Riesgo, sin subir el riesgo por prisa.'}</p>` : ''}`;
-  $('ve').innerHTML = `<p class="sub">${F ? 'Saldo, '+esc(acc.nombre)+(acc.tipo ? '. '+esc(acc.tipo) : '') : 'Banco actual'}</p><p class="bk">${now < 0 ? '−' : ''}${usd(now)}</p><p class="${cls(net)}">${net ? signed(net)+(acc.banco ? ' ('+(net < 0 ? '−' : '+')+pct(Math.abs(net)/acc.banco*100)+')' : '') : 'Sin cambios todavía'}</p>${F ? rulesH : ''}
+  $('ve').innerHTML = `<div class="cur" role="group" aria-label="Moneda"><button data-m="d" aria-pressed="${coin === 'd'}">Dólares</button><button data-m="m" aria-pressed="${coin === 'm'}">Pesos</button></div><p class="sub">${F ? 'Saldo, '+esc(acc.nombre)+(acc.tipo ? '. '+esc(acc.tipo) : '') : 'Banco actual'}</p><p class="bk">${now < 0 ? '−' : ''}${usd(now)}<small> ${mx ? 'MXN' : 'USD'}</small></p>${fx ? `<p class="fx">${now < 0 ? '−' : ''}${mx ? '$'+money(Math.abs(now))+' USD' : '$'+money(Math.abs(now*fx.v))+' MXN'}<span>1 dólar = ${money(fx.v)} pesos</span></p>` : coin === 'm' ? '<p class="fx"><span>Todavía no hay tipo de cambio. Revisa tu internet; mientras tanto ves dólares.</span></p>' : ''}<p class="${cls(net)}">${net ? signed(net)+(acc.banco ? ' ('+(net < 0 ? '−' : '+')+pct(Math.abs(net)/acc.banco*100)+')' : '') : 'Sin cambios todavía'}</p>${F ? rulesH : ''}
 ${S.m.length ? '<div id="eq"></div>' : `<p class="nada">Aquí verás crecer tu ${F ? 'cuenta de fondeo' : 'banco'}. Marca tus notas como ganadas o perdidas y escribe el monto, o cierra una operación desde el gráfico.</p>`}
 ${no ? `<p class="sub">${no === 1 ? 'Hay 1 nota marcada sin monto. Cuenta' : 'Hay '+no+' notas marcadas sin monto. Cuentan'} para el win rate, pero no para el saldo.</p>` : ''}
 <dl class="kp">${kp.map(([a,b,c]) => `<div><dt>${a}</dt><dd class="${b === '–' ? '' : cls(c || 0)}">${b}</dd></div>`).join('')}</dl>
@@ -830,7 +877,9 @@ ${F ? '' : rulesH}
 ${S.tfsm.size ? `<h3>Por temporalidad</h3><div>${TFS.filter(f => S.tfsm.has(f[0])).map(f => { const v = S.tfsm.get(f[0]); return `<div class="tr"><span>${f[1]}</span><span>${v.c} op.</span><span>${pct(v.w/v.c*100)}</span><span class="${cls(v.s)}">${v.s ? signed(v.s) : '$0.00'}</span></div>` }).join('')}</div>` : ''}`;
   drawCal(S.days); if (S.m.length) drawEq(S.pts);
 }
+$('ve').addEventListener('click', e => { const m = e.target.closest('[data-m]')?.dataset.m; if (m){ coin = m; store.set('moneda', m); if (!fx) fxTry = 0; const y = $('diary').scrollTop; draw(); $('diary').scrollTop = y } });
 function drawEq(pts){
+  const {usd, signed, short} = cash();
   const box = $('eq'), W = box.clientWidth, H = W > 600 ? 260 : 210, vs = pts.map(p => p.v), lo0 = Math.min(...vs), hi0 = Math.max(...vs), pad = (hi0-lo0)*.12 || 1, lo = lo0-pad, hi = hi0+pad, R = 70, B = 8;
   const X = i => 5+i*(W-R-10)/(pts.length-1), Y = v => B+(hi-v)/(hi-lo)*(H-2*B), path = pts.map((p,i) => (i ? 'L' : 'M')+X(i).toFixed(1)+' '+Y(p.v).toFixed(1)).join(''), e = pts.length-1, y0 = Y(pts[0].v), y1 = Y(pts[e].v);
   const tag = (y, v, b) => `<text x="${W-R+6}" y="${Math.max(11, Math.min(H-3, y+4)).toFixed(1)}"${b ? ' style="fill:var(--ink);font-weight:650"' : ''}>${short(v)}</text>`;
@@ -844,6 +893,7 @@ function drawEq(pts){
 }
 const short = v => (v < 0 ? '−' : '')+'$'+(Math.abs(v) >= 1e5 ? (Math.abs(v)/1e3).toLocaleString('es-MX', {maximumFractionDigits:0})+'k' : Math.abs(v) >= 1e4 ? (Math.abs(v)/1e3).toLocaleString('es-MX', {maximumFractionDigits:1})+'k' : Math.abs(v).toLocaleString('es-MX', {maximumFractionDigits:Math.abs(v) < 10 ? 1 : 0}));
 function drawCal(days){
+  const {signed, short:sh, mx} = cash(), short = v => { const n = Math.abs(v)*(mx ? fx.v : 1); return n < 999.5 ? sh(v) : (v < 0 ? '−' : '')+'$'+(n/1e3).toLocaleString('es-MX', {maximumFractionDigits:n < 9950 ? 1 : 0})+'k' }; // en los cuadritos solo cabe lo corto
   const now = new Date(); month ||= new Date(now.getFullYear(), now.getMonth(), 1); const y = month.getFullYear(), m = month.getMonth(), n = new Date(y, m+1, 0).getDate(), lead = (month.getDay()+6)%7;
   let html = 'Lun Mar Mié Jue Vie Sáb Dom'.split(' ').map(d => `<small>${d}</small>`).join('')+'<small class="w">Semana</small>', total = 0, week = 0, wc = 0;
   for (let i = 0; i < Math.ceil((lead+n)/7)*7; i++){
