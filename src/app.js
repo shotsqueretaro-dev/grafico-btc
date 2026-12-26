@@ -308,7 +308,7 @@ function pill(t, x, y, bg, fg, P, id){
   g.fillStyle = bg; g.beginPath(); g.roundRect(l, y-11, w, 22, 5); g.fill(); g.fillStyle = fg; g.fillText(t, l+7, y+4.5);
 }
 function paintTrade(d, a, b, on, P){
-  const s = series.priceToCoordinate(d.s), x = Math.min(a.x,b.x), w = Math.abs(a.x-b.x), m = x+w/2, p = plan(d), up = b.y < a.y ? -1 : 1; if (s === null) return;
+  const s = series.priceToCoordinate(d.s), x = Math.min(a.x,b.x), w = d.ext ? Math.max(P.w+4-x, 0) : Math.abs(a.x-b.x), m = d.ext ? (Math.max(x,0)+P.w)/2 : x+w/2, p = plan(d), up = b.y < a.y ? -1 : 1; if (s === null) return;
   for (const [y, c] of [[b.y,'#2fb59a'],[s,'#f0574b']]){ g.fillStyle = g.strokeStyle = c; g.globalAlpha = .2; g.fillRect(x, Math.min(a.y,y), w, Math.abs(a.y-y)); g.globalAlpha = 1; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x,y); g.lineTo(x+w,y); g.stroke() }
   g.strokeStyle = ink(); g.lineWidth = on ? 2 : 1.5; g.beginPath(); g.moveTo(x,a.y); g.lineTo(x+w,a.y); g.stroke(); if (d.lim) return;
   const f = d.fin?.r; if (f !== 'p') pill((f ? 'Ganaste ' : 'Ganas ')+usd(p.gain)+(f ? '' : ' en '+money(d.b.p)), m, b.y+up*20, '#2fb59a', '#06231d', P, d.id);
@@ -359,7 +359,7 @@ function paint(d, P){
 function dots(d){ for (const h of handles(d)){ g.beginPath(); g.arc(h.x,h.y,5.5,0,7); g.fillStyle = look.bg; g.fill(); g.lineWidth = 2; g.stroke() } }
 function handles(d){
   if (ONE[d.type] || d.lock || d.fin) return [];
-  if (d.type === 'trade'){ const a = px(d.a), b = px(d.b); return [{x:a.x,y:a.y,k:'e'},{x:a.x,y:series.priceToCoordinate(d.s),k:'s'},{x:a.x,y:b.y,k:'t'},{x:b.x,y:a.y,k:'w'}] }
+  if (d.type === 'trade'){ const a = px(d.a), b = px(d.b); return [{x:a.x,y:a.y,k:'e'},{x:a.x,y:series.priceToCoordinate(d.s),k:'s'},{x:a.x,y:b.y,k:'t'}, ...(d.ext ? [] : [{x:b.x,y:a.y,k:'w'}])] }
   const a = px(d.a), b = px(d.b), H = [{...a,tx:'a',py:'a'},{...b,tx:'b',py:'b'}];
   if (d.type === 'zone' || d.type === 'circle') H.push({x:a.x,y:b.y,tx:'a',py:'b'},{x:b.x,y:a.y,tx:'b',py:'a'});
   return H;
@@ -548,7 +548,8 @@ function ui(){
 
 /* Ojito de los dibujos: los junta por tipo, nombre y color, y cada grupo se apaga o se prende */
 const off_ = new Set([].concat(store.get('ocultos', [])).filter(k => typeof k === 'string').slice(0, 500)), saveOff = () => store.set('ocultos', [...off_]);
-const groupOf = d => d.type === 'trade' ? 'trade' : d.type === 'text' ? 'text' : d.type+'|'+d.color+'|'+(d.name || '').trim().toLowerCase(), shown_ = d => !off_.has(groupOf(d));
+if (off_.delete('trade')){ for (const d of items) if (d.type === 'trade') off_.add('trade|'+d.id); saveOff() } // antes todas las operaciones iban juntas
+const groupOf = d => d.type === 'trade' ? 'trade|'+d.id : d.type === 'text' ? 'text' : d.type+'|'+d.color+'|'+(d.name || '').trim().toLowerCase(), shown_ = d => !off_.has(groupOf(d));
 function tint(c){ // cómo se llama el color y, si es verde o rojo, hacia dónde apunta la zona
   const [r, g, b] = [1,3,5].map(i => parseInt(c.slice(i, i+2), 16)), M = Math.max(r,g,b), m = M-Math.min(r,g,b); if (m < 28) return M > 128 ? 'Blanco' : 'Negro';
   const h = ((M === r ? (g-b)/m : M === g ? 2+(b-r)/m : 4+(r-g)/m)*60+360)%360;
@@ -556,8 +557,8 @@ function tint(c){ // cómo se llama el color y, si es verde o rojo, hacia dónde
 }
 function groups(){
   const G = new Map(); for (const d of items){ const k = groupOf(d), q = G.get(k); if (q) q.n++; else G.set(k, {k, d, n:1}) }
-  for (const q of G.values()){ const t = q.d.type, c = tint(q.d.color); q.t = t === 'trade' ? 'Operaciones' : t === 'text' ? 'Textos' : (q.d.name || '').trim() || KIND[t]; q.c = t === 'trade' || t === 'text' ? '' : t === 'zone' && c === 'Verde' ? 'Verde, alcista' : t === 'zone' && c === 'Rojo' ? 'Rojo, bajista' : c }
-  const last = q => q.d.type === 'trade' ? 2 : q.d.type === 'text' ? 1 : 0; return [...G.values()].sort((a,b) => last(a)-last(b) || a.t.localeCompare(b.t, 'es', {numeric:true, sensitivity:'base'}) || b.c.localeCompare(a.c));
+  for (const q of G.values()){ const t = q.d.type, c = tint(q.d.color); const up = q.d.type === 'trade' && q.d.b.p > q.d.a.p; q.up = up; q.t = t === 'trade' ? (up ? 'Compra' : 'Venta')+' en '+money(q.d.a.p) : t === 'text' ? 'Textos' : (q.d.name || '').trim() || KIND[t]; q.c = t === 'trade' ? (up ? 'Alcista, ' : 'Bajista, ')+(q.d.fin ? q.d.fin.r === 'g' ? 'ganada' : 'perdida' : 'abierta') : t === 'text' ? '' : t === 'zone' && c === 'Verde' ? 'Verde, alcista' : t === 'zone' && c === 'Rojo' ? 'Rojo, bajista' : c }
+  const last = q => q.d.type === 'trade' ? 2 : q.d.type === 'text' ? 1 : 0; return [...G.values()].sort((a,b) => last(a)-last(b) || (last(a) === 2 ? b.d.a.t-a.d.a.t : 0) || a.t.localeCompare(b.t, 'es', {numeric:true, sensitivity:'base'}) || b.c.localeCompare(a.c) || b.d.a.t-a.d.a.t);
 }
 function layers(on){ if (on === !$('capas').hidden) return; $('capas').hidden = !on; if (on){ panel(false); lookPanel(false); sel = null; ui() } $('ojd').setAttribute('aria-expanded', on) }
 function layersUi(){
@@ -565,7 +566,7 @@ function layersUi(){
   $('ojdp').style.display = some ? '' : 'none'; $('ojd').classList.toggle('some', some); $('ojd').title = 'Ver u ocultar dibujos'; $('ojd').setAttribute('aria-label', some ? 'Ver u ocultar dibujos. Hay ocultos' : 'Ver u ocultar dibujos');
   if ($('capas').hidden) return; $('cap-t').textContent = some ? 'Mostrar todos' : 'Ocultar todos'; $('cap-t').dataset.on = some ? 1 : '';
   const y = $('cap-l').scrollTop; $('cap-l').replaceChildren(...G.map(q => { const b = document.createElement('button'), i = document.createElement('i'), t = document.createElement('div'), n = document.createElement('b'), s = document.createElement('span');
-    b.className = 'sx'; b.dataset.k = q.k; b.setAttribute('aria-pressed', !hidden && !off_.has(q.k)); if (q.c) i.style.setProperty('--c', q.d.color); else i.className = q.d.type; n.textContent = q.t; s.textContent = [q.c, q.n > 1 && q.n+' dibujos'].filter(Boolean).join(', ') || '1 dibujo'; t.append(n, s); b.append(i, t); return b })); $('cap-l').scrollTop = y;
+    b.className = 'sx'; b.dataset.k = q.k; b.setAttribute('aria-pressed', !hidden && !off_.has(q.k)); if (q.d.type === 'trade') i.className = 'trade '+(q.up ? 'up' : 'dn'); else if (q.c) i.style.setProperty('--c', q.d.color); else i.className = 'text'; n.textContent = q.t; s.textContent = [q.c, q.n > 1 && q.n+' dibujos'].filter(Boolean).join(', ') || '1 dibujo'; t.append(n, s); b.append(i, t); return b })); $('cap-l').scrollTop = y;
 }
 $('ojd').onclick = () => layers($('capas').hidden); $('cap-x').onclick = () => layers(false);
 $('cap-l').onclick = e => { const k = e.target.closest('button')?.dataset.k; if (!k) return;
@@ -671,7 +672,7 @@ const okPt = q => q && Number.isFinite(q.t) && Number.isFinite(q.p);
 const cleanMan = o => { const k = o && ['m','l'].find(k => +o[k] > 0 && +o[k] <= 1e9); return k && typeof o.c === 'string' && /^[a-z0-9]{1,16}$/.test(o.c) ? {man:{c:o.c, [k]:+o[k]}} : {} };
 function cleanItem(d){
   if (!d || typeof d.id !== 'string' || !KIND[d.type] || !hex.test(d.color)) return null;
-  const base = {id:d.id, type:d.type, color:d.color, name:String(d.name || '').slice(0, d.type === 'text' ? 300 : 40), ...(Number.isInteger(d.pos) && d.pos > 0 && d.pos < 9 ? {pos:d.pos} : {}), ...(d.type === 'text' && [1,2].includes(d.size) ? {size:d.size} : {}), ...(d.type === 'zone' && [1,2,3].includes(d.ext) ? {ext:d.ext} : {})};
+  const base = {id:d.id, type:d.type, color:d.color, name:String(d.name || '').slice(0, d.type === 'text' ? 300 : 40), ...(Number.isInteger(d.pos) && d.pos > 0 && d.pos < 9 ? {pos:d.pos} : {}), ...(d.type === 'text' && [1,2].includes(d.size) ? {size:d.size} : {}), ...(d.type === 'zone' && [1,2,3].includes(d.ext) || d.type === 'trade' && d.ext === 2 ? {ext:d.ext} : {})};
   if (d.id.startsWith('t_')) return base; // plantilla: solo estilo
   if (!okPt(d.a) || !ONE[d.type] && !okPt(d.b)) return null;
   if (d.type === 'trade' && !((d.s-d.a.p)*(d.b.p-d.a.p) < 0)) return null;
@@ -798,6 +799,7 @@ function moveTrade(d, o, k, p){
 }
 function tradeUi(d){
   const t = d.type === 'trade', open = t && !d.fin; for (const k of ['ep','ef','er']) $(k).hidden = !open;
+  $('exr').hidden = !t; $('exr').setAttribute('aria-pressed', !!d.ext); $('exr').title = d.ext ? 'Regresar a su tamaño' : 'Extender a la derecha'; $('exr').setAttribute('aria-label', $('exr').title);
   $('esl').hidden = !t; $('esl').setAttribute('aria-pressed', !!d.lim); $('eslp').style.display = d.lim ? 'none' : ''; $('esl').title = d.lim ? 'Mostrar letreros' : 'Quitar letreros'; $('esl').setAttribute('aria-label', $('esl').title);
   $('ec').hidden = $('et').hidden = $('es').hidden = t; if (t) $('ex').hidden = true; $('ek').hidden = t && !open; $('ef').disabled = !!d.lock; $('ep').disabled = !!d.lock;
   if (sub && (t ? !open || 'ctx'.includes(sub) : 'rp'.includes(sub))) setSub(sub);
@@ -839,6 +841,7 @@ $('m-n').onclick = async e => { const b = e.target.closest('button'); if (!b || 
   if (!(cap() > 0)) return say('Ya no tienes margen en esta cuenta'); const id = sel; if (acc.nivel === 3) setAcc({nivel:0}); flip = 'g'; ui(); $('m-n').querySelector('img').classList.add('go'); await new Promise(r => setTimeout(r, 1200));
   flip = toss(); if (flip === 'c'){ setAcc({nivel:0}); if (sel === id && items.find(d => d.id === id)?.man) change(d => { delete d.man }) } ui() };
 $('m-fa').onclick = () => useLevel(3); $('m-fc').onclick = () => useLevel(0);
+$('exr').onclick = () => change(d => { if (d.ext) delete d.ext; else d.ext = 2 });
 $('esl').onclick = () => { change(d => { if (d.lim) delete d.lim; else d.lim = true }); if (items.find(i => i.id === sel)?.lim) say('Letreros ocultos. Toca la operación para volver a mostrarlos') };
 $('ep').onclick = () => setSub('p'); $('er').onclick = () => { ui(); setSub('r') };
 $('ef').onclick = () => change(d => { const e = d.a.p; d.b.p = 2*e-d.b.p; d.s = 2*e-d.s });
