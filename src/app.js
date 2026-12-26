@@ -311,7 +311,7 @@ function paintTrade(d, a, b, on, P){
   g.strokeStyle = ink(); g.lineWidth = on ? 2 : 1.5; g.beginPath(); g.moveTo(x,a.y); g.lineTo(x+w,a.y); g.stroke();
   const f = d.fin?.r; if (f !== 'p') pill((f ? 'Ganaste ' : 'Ganas ')+usd(p.gain)+(f ? '' : ' en '+money(d.b.p)), m, b.y+up*20, '#2fb59a', '#06231d', P);
   if (f !== 'g') pill((f ? 'Perdiste ' : 'Pierdes ')+usd(p.risk)+(f ? '' : ' en '+money(d.s)), m, s-up*20, '#f0574b', '#2b0704', P);
-  pill((p.over ? 'Lote mínimo' : LEVELS[p.n])+', '+lots(p.q)+', 1:'+p.rr.toFixed(2), m, a.y+up*20, ink(), look.bg, P); g.strokeStyle = ink();
+  pill(((d.fin ? d.fin.c === 'f' : isF()) ? 'Fondeo, ' : '')+(p.over ? 'mínimo' : LEVELS[p.n].toLowerCase()).replace(/^./, c => (d.fin ? d.fin.c === 'f' : isF()) ? c : c.toUpperCase())+', '+(d.fin ? lots(p.q, d.fin.l || 1, d.fin.c === 'f') : lots(p.q))+', 1:'+p.rr.toFixed(2), m, a.y+up*20, ink(), look.bg, P); g.strokeStyle = ink();
 }
 function paintMark(d, a, b, on, P){ // flecha, círculo y texto
   if (d.type === 'text'){
@@ -621,7 +621,7 @@ function cleanItem(d){
   if (d.id.startsWith('t_')) return base; // plantilla: solo estilo
   if (!okPt(d.a) || !ONE[d.type] && !okPt(d.b)) return null;
   if (d.type === 'trade' && !((d.s-d.a.p)*(d.b.p-d.a.p) < 0)) return null;
-  const f = d.type === 'trade' && d.fin && cleanRes(d.fin.r) && {r:d.fin.r, g:cleanUsd(d.fin.g), k:cleanUsd(d.fin.k), q:+d.fin.q || 0, n:[0,1,2,3].includes(d.fin.n) ? d.fin.n : 0};
+  const f = d.type === 'trade' && d.fin && cleanRes(d.fin.r) && {r:d.fin.r, g:cleanUsd(d.fin.g), k:cleanUsd(d.fin.k), q:+d.fin.q || 0, n:[0,1,2,3].includes(d.fin.n) ? d.fin.n : 0, l:+d.fin.l > 0 ? +d.fin.l : 1, c:cleanCta(d.fin.c)};
   return {...base, ...(d.lock === true ? {lock:true} : {}), ...(d.mute === true ? {mute:true} : {}), a:{t:d.a.t,p:d.a.p}, ...(ONE[d.type] ? {} : {b:{t:d.b.t,p:d.b.p}}), ...(d.type === 'trade' ? {s:d.s, ...(f ? {fin:f} : {})} : {})};
 }
 $('ld').onclick = () => {
@@ -642,20 +642,40 @@ function cleanAcc(o){
   const n = (v, d, a, b) => Number.isFinite(+v) && +v >= a && +v <= b ? +v : d, L = Array.isArray(o?.niveles) ? o.niveles : [];
   return {v:1, banco:n(o?.banco,1000,1,1e9), lote:n(o?.lote,1,1e-6,1e6), paso:n(o?.paso,.01,1e-6,1e3), nivel:[0,1,2,3].includes(o?.nivel) ? o.nivel : 0, auto:typeof o?.auto === 'boolean' ? o.auto : L.join() === '1,2,5' || !L.length, niveles:[1,2,5].map((d,i) => n(L[i],d,.01,100)), meta:n(o?.meta,10,.1,1e4), dia:n(o?.dia,5,.1,100), total:n(o?.total,10,.1,100), mod:n(o?.mod,0,0,1e15)};
 }
-let acc = cleanAcc(store.get('cuenta', null));
-function setAcc(o){ acc = cleanAcc({...acc, ...o, mod:Date.now()}); store.set('cuenta', acc); dirty = true; later() }
+// La cuenta de fondeo usa dólares en sus reglas, como las empresas. Los niveles son % del margen que queda antes de perderla.
+function cleanProp(o){
+  if (!o || typeof o !== 'object') return null; const n = (v, d, a, b) => Number.isFinite(+v) && v !== null && +v >= a && +v <= b ? +v : d, L = Array.isArray(o.niveles) ? o.niveles : [], banco = n(o.banco,50000,1,1e9);
+  return {f:true, nombre:String(o.nombre || 'Fondeo').slice(0,40), banco, lote:n(o.lote,.1,1e-6,1e6), paso:n(o.paso,1,1e-6,1e3), tope:n(o.tope,0,0,1e6), nivel:[0,1,2,3].includes(o.nivel) ? o.nivel : 0, auto:o.auto !== false, niveles:[5,10,20].map((d,i) => n(L[i],d,.01,100)), meta:n(o.meta,banco*.06,.01,1e9), dia:n(o.dia,0,0,1e9), total:n(o.total,banco*.04,.01,1e9), sigue:o.sigue !== false, cons:n(o.cons,0,0,100), desde:n(o.desde,0,0,1e15)};
+}
+const cleanCta = c => c === 'f' ? 'f' : 'p';
+const cleanBook = o => { const fondeo = cleanProp(o?.fondeo); return {...cleanAcc(o), usa:cleanCta(o?.usa), fondeo} };
+let book = cleanBook(store.get('cuenta', null)), acc;
+const isF = () => book.usa === 'f' && !!book.fondeo;
+const pick = () => { acc = isF() ? book.fondeo : book }; pick();
+function setBook(o){ book = cleanBook({...book, ...o, mod:Date.now()}); pick(); store.set('cuenta', book); dirty = true; later() }
+const setAcc = o => setBook(isF() ? {fondeo:{...book.fondeo, ...o}} : o);
+const PROPS = [['Lucid 25K',25000,1250,600,1000,0],['Topstep 50K',50000,3000,1000,2000,55],['Topstep 100K',100000,6000,2000,3000,55],['Topstep 150K',150000,9000,3000,4500,55]];
 const amt = n => n.monto > 0 ? n.res === 'g' ? n.monto : n.res === 'p' ? -n.monto : 0 : 0;
-const bank = () => acc.banco+live().reduce((s,n) => s+amt(n), 0);
-const rules = () => { if (!acc.auto) return acc; const [, niveles, dia, total] = TIERS.find(t => bank() < t[0]); return {niveles, dia, total} };
+const notesOf = c => live().filter(n => cleanCta(n.cta) === c && (c === 'p' || n.at >= (book.fondeo?.desde || 0)));
+const mine = () => notesOf(isF() ? 'f' : 'p');
+const total = c => (c === 'f' ? book.fondeo.banco : book.banco)+notesOf(c).reduce((s,n) => s+amt(n), 0);
+const bank = () => total(isF() ? 'f' : 'p');
+function prop(){ // saldo mínimo permitido: sube con el mejor cierre de día y se detiene en el tamaño de la cuenta
+  const {banco, total:max, sigue} = acc, low = pk => Math.min(banco, (sigue ? pk : banco)-max); let b = banco, pk = banco, day = null, dead = false;
+  for (const n of mine().filter(amt).sort((a,c) => a.at-c.at)){ const k = dayKey(n.at); if (day && k !== day) pk = Math.max(pk, b); day = k; b += amt(n); if (b <= low(pk)+1e-6) dead = true }
+  if (day && day !== dayKey(Date.now())) pk = Math.max(pk, b); return {floor:low(pk), room:dead ? 0 : Math.max(0, b-low(pk)), dead};
+}
+const cap = () => isF() ? prop().room : Math.max(0, bank()); // lo que de verdad puedes perder
+const rules = () => { if (isF()) return {niveles:acc.auto ? [5,10,20] : acc.niveles}; if (!acc.auto) return acc; const [, niveles, dia, total] = TIERS.find(t => bank() < t[0]); return {niveles, dia, total} };
 const pctOf = n => n === 3 ? 100 : rules().niveles[n];
 // cuánto arriesgas define el tamaño: pérdida permitida entre la distancia al stop
 function plan(d, n = acc.nivel){
   const dist = Math.abs(d.a.p-d.s), rr = Math.abs(d.b.p-d.a.p)/dist; if (d.fin) return {risk:d.fin.k, gain:d.fin.g, q:d.fin.q, n:d.fin.n, rr};
   // el broker solo acepta múltiplos del lote mínimo: se redondea hacia abajo y los dólares salen del lote real
-  const max = Math.max(0, bank())*pctOf(n)/100, one = dist*acc.lote, k = Math.floor(max/one/acc.paso+(n === 3 ? 1e-9 : .005)), q = max ? Math.max(1, k)*acc.paso*acc.lote : 0;
+  const max = n === 3 && isF() ? leftToday(stats()) : cap()*pctOf(n)/100, one = dist*acc.lote, k = Math.min(Math.floor(max/one/acc.paso+(n === 3 ? 1e-9 : .005)), acc.tope ? Math.max(1, Math.floor(acc.tope/acc.paso)) : Infinity), q = max ? Math.max(1, k)*acc.paso*acc.lote : 0;
   return {risk:q*dist, gain:q*dist*rr, q, n, rr, max, over:max > 0 && k < 1};
 }
-const lots = q => { const l = Math.round(q/acc.lote*1e6)/1e6; return l.toLocaleString('es-MX', {maximumFractionDigits:6})+(l === 1 ? ' lote' : ' lotes') };
+const lots = (q, size = acc.lote, f = isF()) => { const l = Math.round(q/size*1e6)/1e6; return l.toLocaleString('es-MX', {maximumFractionDigits:6})+(f ? ' contrato' : ' lote')+(l === 1 ? '' : 's') };
 function newTrade(d){ // tamaño inicial según lo que se ve en pantalla: objetivo al doble del stop
   const P = plot(), c = px(d.a), h = P.h*.11, w = P.w*.4, x = Math.min(c.x, P.w-w-10); d.name = ''; delete d.pos;
   d.a = {t:pt(x, c.y).t, p:d.a.p}; d.b = {t:pt(x+w, c.y).t, p:series.coordinateToPrice(c.y-2*h)}; d.s = series.coordinateToPrice(c.y+h);
@@ -673,7 +693,7 @@ function tradeUi(d){
   $('ec').hidden = $('et').hidden = $('es').hidden = t; if (t) $('ex').hidden = true; $('ek').hidden = t && !open; $('ef').disabled = !!d.lock; $('ep').disabled = !!d.lock;
   if (sub && (t ? !open || 'ctx'.includes(sub) : 'rp'.includes(sub))) setSub(sub);
   if (!open) return; const p = plan(d), [g1, p1] = $('e4').children;
-  g1.textContent = 'Tocó objetivo '+signed(p.gain); p1.textContent = 'Tocó stop '+signed(-p.risk);
+  g1.innerHTML = `Tocó objetivo <span class="nb">${signed(p.gain)}</span>`; p1.innerHTML = `Tocó stop <span class="nb">${signed(-p.risk)}</span>`;
   if (!$('e5').contains(document.activeElement)){ $('p-e').value = money(d.a.p); $('p-s').value = money(d.s); $('p-t').value = money(d.b.p) }
 }
 $('ep').onclick = () => setSub('p'); $('er').onclick = () => { ui(); setSub('r') };
@@ -687,8 +707,8 @@ let closing = false;
 $('e4').onclick = async e => { // cierra la operación: congela sus números y crea la nota con la captura
   const r = e.target.closest('button')?.dataset.r, d = items.find(i => i.id === sel); if (!r || !d || closing) return; closing = true;
   try { await ready; if (!base) return say('Este navegador no permite guardar notas');
-    const p = plan(d); if (!(p.risk > 0)) return say('Tu banco está en cero. Revísalo en Day trading, Riesgo');
-    change(d => d.fin = {r, g:cleanUsd(p.gain), k:cleanUsd(p.risk), q:p.q, n:p.n});
+    const p = plan(d); if (!(p.risk > 0)) return say('Ya no tienes margen en esta cuenta. Revísalo en Day trading, Riesgo');
+    change(d => d.fin = {r, g:cleanUsd(p.gain), k:cleanUsd(p.risk), q:p.q, n:p.n, l:acc.lote, c:isF() ? 'f' : 'p'});
     if (await snap({res:r, monto:cleanUsd(r === 'g' ? p.gain : p.risk), riesgo:cleanUsd(p.risk)}) !== true) step(past, future);
     else if (acc.nivel === 3) setAcc({nivel:0}); // el all in vale para una sola operación
   } finally { closing = false }
@@ -697,10 +717,10 @@ $('e4').onclick = async e => { // cierra la operación: congela sus números y c
 /* Partes de Day trading: diario, estadísticas y riesgo */
 let part = 'd', month = null;
 const typing = () => !!document.activeElement?.matches('textarea,.amt input,#vr input');
-function setView(v){ part = v; for (const b of $('vt').children) b.setAttribute('aria-pressed', b.dataset.v === v); $('vd').hidden = $('q').hidden = $('add').hidden = v !== 'd'; $('ve').hidden = v !== 'e'; $('vr').hidden = v !== 'r'; $('diary').scrollTop = 0; draw() }
+function setView(v){ part = v; for (const b of $('vt').children) b.setAttribute('aria-pressed', b.dataset.v === v); $('vd').hidden = $('q').hidden = $('add').hidden = v !== 'd'; $('ve').hidden = v !== 'e'; $('vr').hidden = v !== 'r'; $('ct').hidden = v === 'd'; $('vf').hidden = true; $('diary').scrollTop = 0; draw() }
 $('vt').onclick = e => { const b = e.target.closest('button'); if (b){ if (b.dataset.v === 'e') month = null; if (b.dataset.v === 'd'){ $('q').value = ''; shown = 40 } setView(b.dataset.v) } };
 function stats(){
-  const t = live().filter(n => cleanRes(n.res)).sort((a,b) => a.at-b.at), m = t.filter(n => amt(n)), W = t.filter(n => n.res === 'g'), sum = a => a.reduce((s,n) => s+Math.abs(amt(n)), 0);
+  const t = mine().filter(n => cleanRes(n.res)).sort((a,b) => a.at-b.at), m = t.filter(n => amt(n)), W = t.filter(n => n.res === 'g'), sum = a => a.reduce((s,n) => s+Math.abs(amt(n)), 0);
   const mw = m.filter(n => amt(n) > 0), ml = m.filter(n => amt(n) < 0), gp = sum(mw), gl = sum(ml), days = new Map(), tfsm = new Map(), pts = [{v:acc.banco}];
   for (const n of t){ const k = dayKey(n.at), d = days.get(k) || {s:0, c:0}; d.s += amt(n); d.c++; days.set(k, d); const f = tfsm.get(n.tf) || {s:0, c:0, w:0}; f.s += amt(n); f.c++; if (n.res === 'g') f.w++; tfsm.set(n.tf, f) }
   let peak = acc.banco, dd = 0; for (const n of m){ const v = pts[pts.length-1].v+amt(n); pts.push({v, n}); peak = Math.max(peak, v); dd = Math.max(dd, peak-v) }
@@ -709,18 +729,33 @@ function stats(){
   return {t, m, wr:t.length ? W.length/t.length*100 : 0, pf:gl ? gp/gl : null, gp, aw:mw.length ? gp/mw.length : 0, al:ml.length ? gl/ml.length : 0, days, tfsm, pts, dd, run, last:t[t.length-1]?.res, best:Math.max(0, ...ds), worst:Math.min(0, ...ds), today:days.get(dayKey(Date.now()))?.s || 0};
 }
 const pct = v => (Math.round(v*10)/10).toLocaleString('es-MX')+'%';
+const esc = t => String(t).replace(/[&<>"]/g, c => '&#'+c.charCodeAt(0)+';');
+let setup = false;
+function drawCt(){ for (const b of $('ct').children){ const c = b.dataset.c, on = c === book.usa, v = c === 'f' && !book.fondeo ? null : total(c); b.setAttribute('aria-pressed', on); b.lastChild.textContent = v === null ? 'Agregar' : (v < 0 ? '−' : '')+usd(v) } }
+$('ct').onclick = e => { const c = e.target.closest('button')?.dataset.c; if (!c || c === book.usa && !setup) return; setup = false; flip = ''; month = null; setBook({usa:c}); $('diary').scrollTop = 0; draw() };
+function drawSetup(){
+  $('ve').hidden = $('vr').hidden = true; $('vf').hidden = false;
+  $('vf').innerHTML = `<h3>Elige tu cuenta de fondeo</h3><p>Pone las reglas por ti. Después puedes cambiar cualquiera en Riesgo.</p><div class="pz">${PROPS.map((p,i) => `<button data-i="${i}">${p[0]}<span>Meta ${short(p[2])}, pérdida máxima ${short(p[4])}</span></button>`).join('')}<button data-i="-1">Otra empresa<span>Escribes tus reglas</span></button></div>${book.fondeo ? '<p>Las operaciones de la cuenta anterior se quedan en tu diario, pero ya no cuentan en la nueva.</p><button data-x>Cancelar</button>' : ''}`;
+}
+const partShow = () => { setup = false; $('vf').hidden = true; $('ve').hidden = part !== 'e'; $('vr').hidden = part !== 'r' };
+$('vf').onclick = e => { const b = e.target.closest('button'); if (!b) return; if ('x' in b.dataset){ partShow(); return draw() }
+  const p = PROPS[b.dataset.i] || ['Fondeo',50000,3000,0,2000,0]; flip = '';
+  setBook({usa:'f', fondeo:{nombre:p[0], banco:p[1], meta:p[2], dia:p[3], total:p[4], cons:p[5], desde:live().some(n => n.cta === 'f') ? Date.now() : 0}}); setup = false; setView('r'); say('Listo. Revisa que las reglas sean las de tu cuenta') };
+$('r-new').onclick = () => { setup = true; $('diary').scrollTop = 0; draw() };
+$('r-sigue').onclick = () => { setAcc({sigue:!acc.sigue}); draw() };
 function drawStats(){
+  partShow();
   const S = stats(), now = S.pts[S.pts.length-1].v, net = now-acc.banco, no = S.t.length-S.m.length;
   const kp = [['Win rate', S.t.length ? pct(S.wr) : '–'], ['Operaciones', S.t.length], ['Factor de ganancia', S.pf === null ? '–' : S.pf.toFixed(2)], ['Ganancia / pérdida media', S.aw && S.al ? (S.aw/S.al).toFixed(2) : '–'],
     ['Ganancia media', S.aw ? signed(S.aw) : '–', 1], ['Pérdida media', S.al ? signed(-S.al) : '–', -1], ['Mejor día', S.best ? signed(S.best) : '–', 1], ['Peor día', S.worst ? signed(S.worst) : '–', -1],
     ['Racha actual', S.run ? S.run+(S.last === 'g' ? (S.run === 1 ? ' ganada' : ' ganadas') : (S.run === 1 ? ' perdida' : ' perdidas')) : '–'], ['Mayor caída', S.dd ? signed(-S.dd) : '–', -1]];
   const bar = (name, val, max, text, kind) => `<div class="lm ${val >= max ? kind : ''}"><p><span>${name}</span><span>${text}</span></p><i><b style="width:${Math.max(0, Math.min(100, val/max*100))}%"></b></i></div>`;
-  const R = rules(), meta = acc.banco*acc.meta/100, dia = Math.max(.01, (now-S.today)*R.dia/100), tot = acc.banco*R.total/100, L = Math.max(0, -S.today), D = Math.max(0, -net);
-  $('ve').innerHTML = `<p class="sub">Banco actual</p><p class="bk">${now < 0 ? '−' : ''}${usd(now)}</p><p class="${cls(net)}">${net ? signed(net)+' ('+(net < 0 ? '−' : '+')+pct(Math.abs(net)/acc.banco*100)+')' : 'Sin cambios todavía'}</p>
-${S.m.length ? '<div id="eq"></div>' : `<p class="nada">Aquí verás crecer tu banco. Marca tus notas como ganadas o perdidas y escribe el monto, o cierra una operación desde el gráfico.</p>`}
-${no ? `<p class="sub">${no === 1 ? 'Hay 1 nota marcada sin monto. Cuenta' : 'Hay '+no+' notas marcadas sin monto. Cuentan'} para el win rate, pero no para el banco.</p>` : ''}
+  const F = isF(), pr = F && prop(), R = rules(), metaBase = F ? acc.meta : acc.banco*acc.meta/100, meta = F && acc.cons ? Math.max(metaBase, S.best/(acc.cons/100)) : metaBase, dia = F ? acc.dia : Math.max(.01, (now-S.today)*R.dia/100), tot = F ? acc.total : acc.banco*R.total/100, L = Math.max(0, -S.today), D = Math.max(0, -net);
+  $('ve').innerHTML = `<p class="sub">${F ? 'Saldo, '+esc(acc.nombre) : 'Banco actual'}</p><p class="bk">${now < 0 ? '−' : ''}${usd(now)}</p><p class="${cls(net)}">${net ? signed(net)+' ('+(net < 0 ? '−' : '+')+pct(Math.abs(net)/acc.banco*100)+')' : 'Sin cambios todavía'}</p>${F ? `<p class="st">${pr.dead ? '<b class="neg">Rebasaste la pérdida máxima.</b> Con estas reglas, la cuenta estaría perdida.' : net >= meta ? '<b class="pos">Meta lograda.</b> Confirma con tu empresa los días mínimos y las demás reglas. ' : ''}${pr.dead ? '' : `Te quedan <b>${usd(pr.room)}</b> antes de perder la cuenta. No puede bajar a ${usd(pr.floor)}.`}</p>` : ''}
+${S.m.length ? '<div id="eq"></div>' : `<p class="nada">Aquí verás crecer tu ${F ? 'cuenta de fondeo' : 'banco'}. Marca tus notas como ganadas o perdidas y escribe el monto, o cierra una operación desde el gráfico.</p>`}
+${no ? `<p class="sub">${no === 1 ? 'Hay 1 nota marcada sin monto. Cuenta' : 'Hay '+no+' notas marcadas sin monto. Cuentan'} para el win rate, pero no para el saldo.</p>` : ''}
 <dl class="kp">${kp.map(([a,b,c]) => `<div><dt>${a}</dt><dd class="${b === '–' ? '' : cls(c || 0)}">${b}</dd></div>`).join('')}</dl>
-<h3>Reglas de tu cuenta</h3>${bar('Meta de ganancia', net, meta, usd(Math.max(0,net))+' de '+usd(meta)+(net >= meta ? ', lograda' : ''), 'ok')}${bar('Pérdida de hoy', L, dia, usd(L)+' de '+usd(dia)+(L >= dia ? ', límite alcanzado' : ''), 'bad')}${bar('Pérdida total', D, tot, usd(D)+' de '+usd(tot)+(D >= tot ? ', límite alcanzado' : ''), 'bad')}
+<h3>Reglas de tu cuenta</h3>${bar('Meta de ganancia', net, meta, usd(Math.max(0,net))+' de '+usd(meta)+(net >= meta ? ', lograda' : ''), 'ok')}${meta > metaBase+.005 ? `<p class="sub" style="margin:-8px 0 16px">Tu mejor día pasó el ${acc.cons} % de consistencia, por eso la meta subió.</p>` : ''}${dia ? bar('Pérdida de hoy', L, dia, usd(L)+' de '+usd(dia)+(L >= dia ? ', límite alcanzado' : ''), 'bad') : ''}${F ? bar('Margen usado', tot-pr.room, tot, usd(Math.max(0, tot-pr.room))+' de '+usd(tot)+(pr.dead ? ', límite alcanzado' : ''), 'bad') : bar('Pérdida total', D, tot, usd(D)+' de '+usd(tot)+(D >= tot ? ', límite alcanzado' : ''), 'bad')}
 <div id="cal"></div>
 ${S.tfsm.size ? `<h3>Por temporalidad</h3><div>${TFS.filter(f => S.tfsm.has(f[0])).map(f => { const v = S.tfsm.get(f[0]); return `<div class="tr"><span>${f[1]}</span><span>${v.c} op.</span><span>${pct(v.w/v.c*100)}</span><span class="${cls(v.s)}">${v.s ? signed(v.s) : '$0.00'}</span></div>` }).join('')}</div>` : ''}`;
   drawCal(S.days); if (S.m.length) drawEq(S.pts);
@@ -756,51 +791,56 @@ function drawCal(days){
 // Sugerencia según la racha. Solo propone subir si la ganancia acumulada cubre la pérdida de ese nivel.
 function advice(S, cost, left){
   const net = bank()-acc.banco, w = S.last === 'g' ? S.run : 0, l = S.last === 'p' ? S.run : 0;
+  if (isF() && !cap()) return {t:'Rebasaste la pérdida máxima de esta cuenta. Confírmalo con tu empresa.'};
   if (left <= .005) return {t:'Llegaste a tu pérdida máxima de hoy. Lo mejor es parar y volver mañana.'};
   if (l >= 2) return {n:0, t:`Llevas ${l} pérdidas seguidas. Quédate en Conservador hasta que vuelvas a ganar.`};
   const want = w >= 5 && S.t.length >= 10 && S.wr >= 50 ? 2 : w >= 3 ? 1 : 0; let n = want;
   while (n && (cost(n) > net+.005 || cost(n) > left+.005)) n--;
-  if (n) return {n, t:`Llevas ${w} ganadas seguidas y ${usd(net)} de ganancia. Si quieres, puedes subir a ${LEVELS[n]}: si pierdes ${usd(cost(n))}, tu banco sigue arriba del inicial. La racha no asegura la siguiente.`};
+  if (n) return {n, t:`Llevas ${w} ganadas seguidas y ${usd(net)} de ganancia. Si quieres, puedes subir a ${LEVELS[n]}: si pierdes ${usd(cost(n))}, tu saldo sigue arriba del inicial. La racha no asegura la siguiente.`};
   if (want) return {n:0, t:`Llevas ${w} ganadas seguidas, pero tu ganancia todavía no cubre una pérdida más grande. Sigue en Conservador.`};
   return {n:0, t:w ? `Llevas ${w} ${w === 1 ? 'ganada' : 'ganadas seguidas'}. Sigue en Conservador; con 3 seguidas puedes pensar en Mediano.` : 'Empieza en Conservador. Con 3 ganadas seguidas puedes pensar en Mediano, y con 5 en Extremo.'};
 }
 const openTrade = () => items.find(i => i.id === sel && i.type === 'trade' && !i.fin) || [...items].reverse().find(i => i.type === 'trade' && !i.fin);
-const costOf = op => n => op ? plan(op, n).risk : Math.max(0, bank())*pctOf(n)/100;
-const leftToday = S => (bank()-S.today)*rules().dia/100+S.today;
+const costOf = op => n => op ? plan(op, n).risk : n === 3 && isF() ? leftToday(stats()) : cap()*pctOf(n)/100;
+const leftToday = S => isF() ? Math.max(0, Math.min(cap(), acc.dia ? acc.dia+S.today : Infinity)) : (bank()-S.today)*rules().dia/100+S.today;
 let flip = ''; // '' sin lanzar, 'a' cayó all in, 'c' cayó conservador
 function drawFlip(){
-  const B = Math.max(0, bank()), on = acc.nivel === 3, op = openTrade(), risk = costOf(op)(3);
-  $('flip-t').textContent = on ? `All in activo para tu próxima operación. Si toca el stop pierdes ${usd(risk)} de ${usd(B)}. Al cerrarla vuelves a Conservador.` : flip === 'a' ? `Cayó all in. Si toca el stop pierdes ${usd(risk)} de tus ${usd(B)}. Tú decides si lo usas.` : flip === 'c' ? 'Cayó conservador. Ya quedó puesto.' : 'Mitad y mitad: puede caer all in, donde arriesgas todo tu banco, o conservador. Es puro azar, no sabe nada del mercado.';
+  const B = cap(), on = acc.nivel === 3, op = openTrade(), risk = costOf(op)(3);
+  $('flip-t').textContent = on ? `All in activo para tu próxima operación. Si toca el stop pierdes ${usd(risk)} de ${usd(B)}. Al cerrarla vuelves a Conservador.` : flip === 'a' ? `Cayó all in. Si toca el stop pierdes ${usd(risk)} de tus ${usd(B)}. Tú decides si lo usas.` : flip === 'c' ? 'Cayó conservador. Ya quedó puesto.' : `Mitad y mitad: puede caer all in, donde arriesgas ${isF() ? 'todo el margen que te queda hoy' : 'todo tu banco'}, o conservador. Es puro azar, no sabe nada del mercado.`;
   $('flip-b').hidden = on || flip === 'a'; $('flip-b').textContent = flip ? 'Lanzar otra vez' : 'Lanzar moneda'; $('flip-y').hidden = on || flip !== 'a'; $('flip-n').hidden = !on && flip !== 'a'; $('flip-n').textContent = on ? 'Quitar all in' : 'Mejor conservador';
 }
 $('flip-b').onclick = async () => {
-  if (!(bank() > 0)) return say('Tu banco está en cero'); $('flip-b').disabled = true; const c = $('coin'); c.classList.remove('go'); void c.offsetWidth; c.classList.add('go'); $('flip-t').textContent = 'Girando';
+  if (!(cap() > 0)) return say('Ya no tienes margen en esta cuenta'); $('flip-b').disabled = true; const c = $('coin'); c.classList.remove('go'); void c.offsetWidth; c.classList.add('go'); $('flip-t').textContent = 'Girando';
   await new Promise(r => setTimeout(r, matchMedia('(prefers-reduced-motion:reduce)').matches ? 200 : 1200));
   flip = crypto.getRandomValues(new Uint8Array(1))[0] & 1 ? 'a' : 'c'; $('flip-b').disabled = false; if (flip === 'c') setAcc({nivel:0}); drawRisk();
 };
 $('flip-y').onclick = () => { flip = ''; setAcc({nivel:3}); drawRisk() };
 $('flip-n').onclick = () => { flip = ''; setAcc({nivel:0}); drawRisk() };
-$('r-auto').onclick = () => { const R = rules(); setAcc(acc.auto ? {auto:false, niveles:R.niveles, dia:R.dia, total:R.total} : {auto:true}); drawRisk() };
+$('r-auto').onclick = () => { const R = rules(); setAcc(acc.auto ? {auto:false, niveles:R.niveles, ...(isF() ? {} : {dia:R.dia, total:R.total})} : {auto:true}); drawRisk() };
 $('adv-b').onclick = e => { flip = ''; setAcc({nivel:+e.currentTarget.dataset.n}); drawRisk(); say(LEVELS[acc.nivel]+' aplicado a tus operaciones abiertas') };
 function range(op, B){ // lo menos y lo más que aguanta el banco con ese stop
-  const one = Math.abs(op.a.p-op.s)*acc.lote*acc.paso, k = Math.floor(B/one+1e-9);
-  return k < 1 ? `Tu banco no alcanza para ${lots(acc.paso*acc.lote)} con ese stop: acércalo a menos de ${usd(Math.max(0,B)/acc.paso/acc.lote)}.` : `Con ese stop, el mínimo son ${lots(acc.paso*acc.lote)} y el máximo ${lots(k*acc.paso*acc.lote)}, donde perderías ${usd(k*one)}.`;
+  const one = Math.abs(op.a.p-op.s)*acc.lote*acc.paso, k = Math.min(Math.floor(B/one+1e-9), acc.tope ? Math.floor(acc.tope/acc.paso) : Infinity);
+  return k < 1 ? `${isF() ? 'Tu margen' : 'Tu banco'} no alcanza para ${lots(acc.paso*acc.lote)} con ese stop: acércalo a menos de ${usd(Math.max(0,B)/acc.paso/acc.lote)}.` : `Con ese stop, el mínimo son ${lots(acc.paso*acc.lote)} y el máximo ${lots(k*acc.paso*acc.lote)}, donde perderías ${usd(k*one)}.`;
 }
 function drawRisk(){
   if ($('vr').contains(document.activeElement) && document.activeElement.matches('input')) return;
-  const B = bank(), S = stats(), op = openTrade(), left = leftToday(S), R = rules(), A = advice(S, costOf(op), left);
+  partShow(); const F = isF(), B = cap(), S = stats(), op = openTrade(), left = leftToday(S), R = rules(), A = advice(S, costOf(op), left);
   $('adv-t').textContent = A.t; $('adv-b').hidden = A.n === undefined || A.n === acc.nivel; $('adv-b').textContent = 'Usar '+LEVELS[A.n || 0]; $('adv-b').dataset.n = A.n || 0;
-  $('r-auto').setAttribute('aria-pressed', acc.auto); $('r-autot').textContent = acc.auto ? `Para ${usd(B)}: ${R.niveles.join(' %, ')} %` : 'Apagado: usas tus propios porcentajes'; drawFlip();
-  $('r-banco').value = money(acc.banco); for (const k of ['meta','dia','total','lote','paso']) $('r-'+k).value = R[k] ?? acc[k];
-  $('r-now').textContent = 'Hoy tienes '+(B < 0 ? '−' : '')+usd(B)+' con los resultados de tu diario';
+  $('r-auto').setAttribute('aria-pressed', acc.auto); $('r-autot').textContent = acc.auto ? `${F ? 'Para un margen de' : 'Para'} ${usd(B)}: ${R.niveles.join(' %, ')} %` : 'Apagado: usas tus propios porcentajes'; drawFlip();
+  $('r-banco').value = money(acc.banco); for (const k of ['meta','dia','total','lote','paso']) $('r-'+k).value = F && 'meta dia total'.includes(k) ? money(acc[k]) : R[k] ?? acc[k];
+  for (const e of $('vr').querySelectorAll('.pf')) e.hidden = !F; for (const e of $('vr').querySelectorAll('.u')) e.textContent = F ? '$' : '%';
+  if (F){ $('r-cons').value = acc.cons; $('r-tope').value = acc.tope; $('r-sigue').setAttribute('aria-pressed', acc.sigue) }
+  const tx = (id, p, f) => $(id).textContent = F ? f : p; tx('r-bt','Banco inicial','Tamaño de la cuenta'); tx('r-at','Ajustar a mi banco','Niveles sugeridos'); tx('r-metat','Sobre tu banco inicial','Lo que debes ganar para pasar'); tx('r-diat','Sobre lo que tenías al empezar el día','Pon 0 si tu cuenta no la tiene'); tx('r-totalt','Lo más que puede bajar tu cuenta','Si la rebasas, pierdes la cuenta');
+  tx('r-lt','BTC por lote','BTC por contrato'); tx('r-ltt','En tu MetaTrader, 1 lote es 1 BTC','El Micro Bitcoin (MBT) es de 0.1'); tx('r-pt','Lote mínimo','Contrato mínimo'); tx('r-ptt','El lotaje sube de este tanto en este tanto','Los futuros van de 1 en 1');
+  const now = bank(); $('r-now').textContent = 'Hoy tienes '+(now < 0 ? '−' : '')+usd(now)+(F ? '. Te quedan '+usd(B)+' antes de perder la cuenta' : ' con los resultados de tu diario');
   $('lvls').innerHTML = LEVELS.slice(0,3).map((l,i) => { const r = Math.max(0,B)*R.niveles[i]/100, p = op && plan(op, i);
-    return `<div class="lvl"><button data-i="${i}" aria-pressed="${i === acc.nivel}"><b>${l}</b><span>${p ? `Pierdes ${usd(p.risk)} o ganas ${usd(p.gain)}, con ${lots(p.q)}${p.over ? '. <b class="neg" style="font-size:14px">Es el lote mínimo y pasa de los '+usd(p.max)+' de este nivel</b>' : ''}` : `Arriesgas ${usd(r)}. Con ${lots(acc.paso*acc.lote)}, tu stop puede estar hasta a ${usd(r/acc.paso/acc.lote)} de la entrada`}. Con 5 pérdidas seguidas quedarías en ${usd(p?.over ? Math.max(0, B-5*p.risk) : Math.max(0,B)*(1-R.niveles[i]/100)**5)}${(p ? p.risk : r) > left+.005 ? '. <b class="neg" style="font-size:14px">Pasa tu límite de hoy</b>' : ''}</span></button><input data-i="${i}" inputmode="decimal" autocomplete="off" aria-label="Porcentaje de ${l}" value="${R.niveles[i]}"><b>%</b></div>` }).join('');
-  $('r-op').textContent = op ? `Calculado con tu ${op.b.p > op.a.p ? 'compra' : 'venta'} en ${money(op.a.p)}. Stop a ${usd(op.a.p-op.s)}, ${Math.round(Math.abs(op.a.p-op.s)*100).toLocaleString('es-MX')} puntos. Posición de ${usd(plan(op).q*op.a.p)}, necesitas apalancamiento de ${B > 0 ? Math.max(1, plan(op).q*op.a.p/B).toFixed(1) : '–'}x. ${range(op, B)}` : 'Pon una operación en el gráfico para ver el lotaje de cada nivel.';
+    return `<div class="lvl"><button data-i="${i}" aria-pressed="${i === acc.nivel}"><b>${l}</b><span>${p ? `Pierdes ${usd(p.risk)} o ganas ${usd(p.gain)}, con ${lots(p.q)}${p.over ? '. <b class="neg" style="font-size:14px">Es el '+(F ? 'contrato' : 'lote')+' mínimo y pasa de los '+usd(p.max)+' de este nivel</b>' : ''}` : `Arriesgas ${usd(r)}. Con ${lots(acc.paso*acc.lote)}, tu stop puede estar hasta a ${usd(r/acc.paso/acc.lote)} de la entrada`}. Con 5 pérdidas seguidas ${F ? 'te quedaría un margen de' : 'quedarías en'} ${usd(p?.over ? Math.max(0, B-5*p.risk) : Math.max(0,B)*(1-R.niveles[i]/100)**5)}${(p ? p.risk : r) > left+.005 ? '. <b class="neg" style="font-size:14px">Pasa tu límite de hoy</b>' : ''}</span></button><input data-i="${i}" inputmode="decimal" autocomplete="off" aria-label="Porcentaje de ${l}" value="${R.niveles[i]}"><b>%</b></div>` }).join('');
+  $('r-op').textContent = op ? `Calculado con tu ${op.b.p > op.a.p ? 'compra' : 'venta'} en ${money(op.a.p)}. Stop a ${usd(op.a.p-op.s)}, ${Math.round(Math.abs(op.a.p-op.s)*100).toLocaleString('es-MX')} puntos.${F ? '' : ` Posición de ${usd(plan(op).q*op.a.p)}, necesitas apalancamiento de ${B > 0 ? Math.max(1, plan(op).q*op.a.p/B).toFixed(1) : '–'}x.`} ${range(op, B)}` : 'Pon una operación en el gráfico para ver el lotaje de cada nivel.';
   $('r-add').textContent = op ? 'Ver en el gráfico' : 'Poner operación en el gráfico'; $('r-add').onclick = async () => { await tab(false); if (op) goTo(op.id); else setTool('trade') };
 }
 $('lvls').onclick = e => { const b = e.target.closest('button'); if (b){ flip = ''; setAcc({nivel:+b.dataset.i}); drawRisk(); say(LEVELS[acc.nivel]+' aplicado a tus operaciones abiertas') } };
-$('vr').onchange = e => { const t = e.target, v = num(t.value); const R = rules(), own = {auto:false, niveles:R.niveles, dia:R.dia, total:R.total}, k = t.id.slice(2);
-  setAcc(t.dataset.i ? {...own, niveles:R.niveles.map((o,i) => i === +t.dataset.i ? v : o)} : {...(k === 'dia' || k === 'total' ? own : {}), [k]:v}); t.blur(); drawRisk() };
+$('vr').onchange = e => { const t = e.target, v = num(t.value); const R = rules(), own = {auto:false, niveles:R.niveles, ...(isF() ? {} : {dia:R.dia, total:R.total})}, k = t.id.slice(2);
+  setAcc(t.dataset.i ? {...own, niveles:R.niveles.map((o,i) => i === +t.dataset.i ? v : o)} : {...(!isF() && (k === 'dia' || k === 'total') ? own : {}), [k]:v}); t.blur(); draw() };
 $('vr').onkeydown = e => { if (e.key === 'Enter' && e.target.matches('input')) e.target.blur() };
 addEventListener('resize', () => { if (part === 'e' && !$('diary').hidden) draw() });
 /* ---------- Day trading: notas y capturas, guardadas en IndexedDB ---------- */
@@ -819,7 +859,7 @@ const hour = t => { const d = new Date(t); return two(d.getHours())+':'+two(d.ge
 const longDay = t => new Date(t).toLocaleDateString('es-MX', {weekday:'long', day:'numeric', month:'long', year:'numeric'});
 function dayName(t){ const d = new Date(), k = dayKey(t); if (k === dayKey(d)) return 'Hoy'; d.setDate(d.getDate()-1); return k === dayKey(d) ? 'Ayer' : '' }
 const label = id => TFS.find(x => x[0] === id)?.[1] || '';
-const fresh = () => { const at = Date.now(); return {id:at.toString(36)+Math.random().toString(36).slice(2,8), at, mod:at, tf:tf[0], price:bars[bars.length-1]?.close || 0, text:'', img:null, pic:false, res:'', monto:0, riesgo:0} };
+const fresh = () => { const at = Date.now(); return {id:at.toString(36)+Math.random().toString(36).slice(2,8), at, mod:at, tf:tf[0], price:bars[bars.length-1]?.close || 0, text:'', img:null, pic:false, res:'', cta:isF() ? 'f' : 'p', monto:0, riesgo:0} };
 // resultado de la operación: 'g' ganada, 'p' perdida, '' sin marcar
 const cleanRes = v => v === 'g' || v === 'p' ? v : '';
 const cleanUsd = v => Number.isFinite(+v) && +v > 0 ? Math.min(Math.round(+v*100)/100, 1e9) : 0;
@@ -841,7 +881,7 @@ async function snap(more){
   $('nx').value = ''; $('nr').replaceChildren(marker(n)); URL.revokeObjectURL($('ni').src); $('ni').src = URL.createObjectURL(n.img); $('nd').showModal(); return true;
 }
 $('shot').onclick = async () => { if (!$('diary').hidden) await tab(false); snap() };
-$('ns').onclick = async () => { cur.text = $('nx').value.trim(); cur.mod = Date.now(); if (await keep(cur)){ $('nd').close(); const S = stats(), A = cur?.res || S.run ? advice(S, costOf(openTrade()), leftToday(S)) : {}; say(A.n > acc.nivel ? `Nota guardada. Llevas ${S.run} ganadas: mira la recomendación en Riesgo` : A.n === undefined && A.t ? 'Nota guardada. Llegaste a tu pérdida máxima de hoy' : 'Nota guardada en Day trading') } };
+$('ns').onclick = async () => { cur.text = $('nx').value.trim(); cur.mod = Date.now(); if (await keep(cur)){ $('nd').close(); const S = stats(), A = cleanCta(cur?.cta) === (isF() ? 'f' : 'p') && (cur?.res || S.run) ? advice(S, costOf(openTrade()), leftToday(S)) : {}; say(A.n > acc.nivel ? `Nota guardada. Llevas ${S.run} ganadas: mira la recomendación en Riesgo` : A.n === undefined && A.t ? 'Nota guardada. Llegaste a tu pérdida máxima de hoy' : 'Nota guardada en Day trading') } };
 $('nl').onclick = () => $('nd').close();
 // Si la ventana se cierra de otra forma, lo escrito tampoco se pierde.
 $('nd').addEventListener('close', () => { const t = $('nx').value.trim(); if (cur && t !== cur.text){ cur.text = t; cur.mod = Date.now(); keep(cur) } cur = null });
@@ -855,7 +895,8 @@ function marker(n, after){
   const paintAmt = () => cap.textContent = n.res === 'g' ? 'Ganaste $' : n.res === 'p' ? 'Perdiste $' : 'Monto $. Elige ganada o perdida para contarlo';
   inp.onchange = async () => { n.monto = cleanUsd(num(inp.value)); n.mod = Date.now(); inp.value = n.monto ? money(n.monto) : ''; await keep(n); after?.() };
   inp.onkeydown = e => { if (e.key === 'Enter') inp.blur() };
-  box.append(...bs); show(); paintAmt(); box.addEventListener('click', paintAmt); return el('div', {className:'mk'}, box, el('label', {className:'amt'}, cap, inp));
+  box.append(...bs); show(); paintAmt(); box.addEventListener('click', paintAmt); const cs = [['p','Mi dinero'],['f','Fondeo']].map(([c,t]) => el('button', {textContent:t, onclick:async () => { n.cta = c; n.mod = Date.now(); mark(); await keep(n); after?.() }})), mark = () => cs.forEach((b,i) => b.setAttribute('aria-pressed', cleanCta(n.cta) === 'pf'[i])); mark();
+  return el('div', {className:'mk'}, box, el('label', {className:'amt'}, cap, inp), ...(book.fondeo ? [el('div', {className:'cta', role:'group', ariaLabel:'Cuenta'}, ...cs)] : []));
 }
 let listed = [];
 function dayInfo(k){
@@ -877,7 +918,7 @@ function card(n){
 }
 const plain = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 function draw(){
-  if (part !== 'd') return void (stale = false, dayDrawn = dayKey(Date.now()), part === 'e' ? drawStats() : drawRisk());
+  drawCt(); if (part !== 'd') return void (stale = false, dayDrawn = dayKey(Date.now()), setup || book.usa === 'f' && !book.fondeo ? drawSetup() : part === 'e' ? drawStats() : drawRisk());
   const old = urls; urls = []; stale = false; dayDrawn = dayKey(Date.now());
   const q = plain($('q').value.trim()), all = live().filter(n => !q || plain(n.text+' '+(n.res === 'g' ? 'ganada ' : n.res === 'p' ? 'perdida ' : '')+label(n.tf)+' '+longDay(n.at)+' '+dayName(n.at)).includes(q)).sort((a,b) => b.at-a.at), out = [];
   listed = all; let k = ''; for (const n of all.slice(0, shown)){
@@ -917,7 +958,7 @@ $('file').onchange = async e => {
     const j = JSON.parse(await f.text()); if (j.app !== 'btc-diario' || !Array.isArray(j.notas)) throw 0;
     const got = j.notas.map(n => { if (typeof n.id !== 'string' || !Number.isFinite(n.at)) throw 0; let img = null;
       if (n.img){ const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(n.img); if (!m) throw 0; img = new Blob([Uint8Array.from(atob(m[1]), c => c.charCodeAt(0))], {type:'image/jpeg'}) }
-      return {id:n.id, at:n.at, mod:+n.mod || n.at, tf:String(n.tf), price:+n.price || 0, text:String(n.text || ''), img, pic:!!img, res:cleanRes(n.res), monto:cleanUsd(n.monto), riesgo:cleanUsd(n.riesgo)} });
+      return {id:n.id, at:n.at, mod:+n.mod || n.at, tf:String(n.tf), price:+n.price || 0, text:String(n.text || ''), img, pic:!!img, res:cleanRes(n.res), cta:cleanCta(n.cta), monto:cleanUsd(n.monto), riesgo:cleanUsd(n.riesgo)} });
     // si una nota está en los dos lados, queda la editada más tarde
     const add = got.filter(n => { const o = notes.find(i => i.id === n.id); if (o?.del) n.mod = Date.now(); return !o || o.del || n.mod > o.mod });
     await write(s => add.forEach(n => s.put(n)));
@@ -971,7 +1012,7 @@ async function syncNow(){
       if (me !== cloud || j.id !== id || !Number.isFinite(j.at) || !Number.isFinite(j.mod)) return;
       const n = byId.get(id);
       if (!n || j.mod > n.mod){
-        const v = {id, at:j.at, mod:j.mod, tf:String(j.tf), price:+j.price || 0, text:String(j.text || ''), pic:!!j.pic, res:cleanRes(j.res), monto:cleanUsd(j.monto), riesgo:cleanUsd(j.riesgo), del:!!j.del, img:j.del ? null : n?.img || null};
+        const v = {id, at:j.at, mod:j.mod, tf:String(j.tf), price:+j.price || 0, text:String(j.text || ''), pic:!!j.pic, res:cleanRes(j.res), cta:cleanCta(j.cta), monto:cleanUsd(j.monto), riesgo:cleanUsd(j.riesgo), del:!!j.del, img:j.del ? null : n?.img || null};
         await write(s => s.put(v)); if (n) Object.assign(n, v); else { notes.push(v); byId.set(id, v) } changed = true;
       }
       cloud.sha[p] = files[p]; cloud.up[id] = Math.max(cloud.up[id] || 0, j.mod);
@@ -984,7 +1025,7 @@ async function syncNow(){
       const p = `notas/${n.id}.json`, i = `capturas/${n.id}.jpg`, m = n.mod;
       if (!n.del && n.img && !files[i]) await putFile(files, i, n.img);
       if (m > (cloud.up[n.id] || 0) || !files[p]){
-        await putFile(files, p, asJson({id:n.id, at:n.at, mod:m, tf:n.tf, price:n.price, text:n.text, pic:!!(n.pic || n.img), res:cleanRes(n.res), monto:cleanUsd(n.monto), riesgo:cleanUsd(n.riesgo), del:!!n.del}));
+        await putFile(files, p, asJson({id:n.id, at:n.at, mod:m, tf:n.tf, price:n.price, text:n.text, pic:!!(n.pic || n.img), res:cleanRes(n.res), cta:cleanCta(n.cta), monto:cleanUsd(n.monto), riesgo:cleanUsd(n.riesgo), del:!!n.del}));
         if (me !== cloud) return; cloud.sha[p] = files[p]; cloud.up[n.id] = m; saveCloud();
       }
       if (n.del && files[i]){ await gh(at('contents/'+i), {method:'DELETE', body:{message:'Borrar', sha:files[i]}}); delete files[i] }
@@ -1014,11 +1055,11 @@ async function syncPush(files){
 async function syncAccount(files){ // cuenta.json: banco, niveles y reglas; gana el cambio más reciente
   const p = 'cuenta.json';
   if (files[p] && files[p] !== cloud.sha[p]){
-    const o = cleanAcc(JSON.parse(await (await readBlob(files[p])).text()));
-    if (o.mod > acc.mod){ acc = o; store.set('cuenta', acc); dirty = true; if ($('diary').hidden || typing()) stale = true; else draw() }
+    const o = cleanBook(JSON.parse(await (await readBlob(files[p])).text()));
+    if (o.mod > book.mod){ book = o; pick(); store.set('cuenta', book); dirty = true; if ($('diary').hidden || typing()) stale = true; else draw() }
     cloud.sha[p] = files[p]; cloud.acc = o.mod;
   }
-  if (acc.mod > (cloud.acc || 0) || acc.mod && !files[p]){ const m = acc.mod; await putFile(files, p, asJson(acc)); cloud.sha[p] = files[p]; cloud.acc = m }
+  if (book.mod > (cloud.acc || 0) || book.mod && !files[p]){ const m = book.mod; await putFile(files, p, asJson(book)); cloud.sha[p] = files[p]; cloud.acc = m }
 }
 async function syncDrawings(files){
   const p = 'dibujos.json'; let theirs = null;

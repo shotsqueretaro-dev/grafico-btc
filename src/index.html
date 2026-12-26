@@ -45,10 +45,13 @@ h1{font-size:13px;line-height:1.3;font-weight:500;color:var(--dim)}
 #dock:has([aria-expanded=true]) button:not([aria-expanded=true]){color:var(--dim);font-weight:400}#dock:has([aria-expanded=true]) button:not([aria-expanded=true]) svg{background:none}
 
 /* Operación, estadísticas y riesgo */
+#vr i{font-style:normal}#ct{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0 18px}#ct[hidden]{display:none}#ct button{text-align:left;padding:10px 14px;border:1px solid var(--line);border-radius:14px;line-height:1.35}#ct button span{display:block;color:var(--dim);font-size:14px;font-weight:400}#ct b{font-size:18px;font-variant-numeric:tabular-nums}#ct [aria-pressed=true]{border-color:var(--ink);background:var(--pan)}
+#vf p{color:var(--dim);margin:6px 0 14px}#vf h3{font-size:18px;font-weight:650;margin:0}#vf .pz{display:grid;gap:8px;margin-bottom:14px}#vf .pz button{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left;white-space:normal;padding:12px 14px;border:1px solid var(--line);border-radius:14px}#vf .pz span{color:var(--dim);font-weight:400;font-size:14px;text-align:right}
+.cta{display:flex;gap:4px;margin-top:10px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:3px}.cta button{flex:1;min-height:38px;color:var(--dim)}.cta [aria-pressed=true]{color:var(--ink);background:var(--sel)}.st{margin-top:12px;padding:12px 14px;border-radius:12px;background:var(--pan)}
 #kinds [data-tool=trade]{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:12px}
 #eb #er{width:auto;padding:0 14px;font-weight:600}
 #e4{display:flex;gap:6px;padding:6px;border-top:1px solid var(--line)}#e4 button{flex:1;padding:6px 8px;white-space:normal;line-height:1.3;color:#06231d;background:#2fb59a;font-weight:600}#e4 button+button{background:#f0574b;color:#2b0704}
-#e5{display:grid;gap:6px;padding:8px;border-top:1px solid var(--line)}#e5 label{display:flex;align-items:center;justify-content:space-between;gap:12px}#e5 input{width:140px;height:42px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:0 10px;font-size:16px;text-align:right}#p-ok,#r-add{background:var(--ink);color:var(--bg);font-weight:600}
+.nb{white-space:nowrap}#e5{display:grid;gap:6px;padding:8px;border-top:1px solid var(--line)}#e5 label{display:flex;align-items:center;justify-content:space-between;gap:12px}#e5 input{width:140px;height:42px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:0 10px;font-size:16px;text-align:right}#p-ok,#r-add{background:var(--ink);color:var(--bg);font-weight:600}
 :root{--pos:light-dark(#0b7a63,#41c7ab);--neg:light-dark(#c2332a,#ff7a6e)}.pos{color:var(--pos)}.neg{color:var(--neg)}
 #vt{grid-column:1/-1;grid-row:2;display:flex;background:var(--pan);border-radius:10px;padding:3px}#vt button{flex:1 0 auto;min-height:40px;color:var(--dim)}#vt button[aria-pressed=true]{color:var(--ink)}
 #ve,#vr{font-variant-numeric:tabular-nums}#ve h3,#vr h3{font-size:18px;font-weight:650;margin:30px 0 10px}
@@ -213,23 +216,28 @@ article:has(.pic){display:grid;grid-template:auto 1fr auto/minmax(0,1.4fr) minma
 <div id="days"></div><button id="more" hidden>Ver anteriores</button>
 <div id="bk"><p id="bt"></p>
 <div class="row"><button id="exp">Guardar copia</button><button id="imp">Cargar copia</button><input id="file" type="file" accept=".json,application/json" hidden></div></div></div>
+<div id="ct" role="group" aria-label="Cuenta" hidden><button data-c="p"><span>Mi dinero</span><b></b></button><button data-c="f"><span>Fondeo</span><b></b></button></div>
+<div id="vf" hidden></div>
 <div id="ve" hidden></div>
 <div id="vr" hidden>
-<label class="fl"><div>Banco inicial<span id="r-now"></span></div><b>$</b><input id="r-banco" inputmode="decimal" autocomplete="off"></label>
+<label class="fl"><div><i id="r-bt">Banco inicial</i><span id="r-now"></span></div><b>$</b><input id="r-banco" inputmode="decimal" autocomplete="off"></label>
 <div id="adv"><div><b>Recomendación</b><p id="adv-t"></p></div><button id="adv-b"></button></div>
 <h3>Nivel de riesgo</h3>
-<button id="r-auto" class="opt sx"><div>Ajustar a mi banco<span id="r-autot"></span></div></button>
+<button id="r-auto" class="opt sx"><div><i id="r-at">Ajustar a mi banco</i><span id="r-autot"></span></div></button>
 <div id="lvls"></div>
 <p id="r-op"></p><button id="r-add">Poner operación en el gráfico</button>
 <h3>Moneda 50/50</h3>
 <div id="flip"><img id="coin" src="btc-192.png" alt="" width="84" height="84"><div><p id="flip-t" role="status"></p><div class="row"><button id="flip-b">Lanzar moneda</button><button id="flip-y" hidden>Usar all in</button><button id="flip-n" hidden></button></div></div></div>
 <h3>Reglas de tu cuenta</h3>
-<label class="fl"><div>Meta de ganancia<span>Sobre tu banco inicial</span></div><input id="r-meta" inputmode="decimal" autocomplete="off"><b>%</b></label>
-<label class="fl"><div>Pérdida máxima en un día<span>Sobre lo que tenías al empezar el día</span></div><input id="r-dia" inputmode="decimal" autocomplete="off"><b>%</b></label>
-<label class="fl"><div>Pérdida máxima total<span>Lo más que puede bajar tu cuenta</span></div><input id="r-total" inputmode="decimal" autocomplete="off"><b>%</b></label>
-<label class="fl"><div>BTC por lote<span>En tu MetaTrader, 1 lote es 1 BTC</span></div><input id="r-lote" inputmode="decimal" autocomplete="off"></label>
-<label class="fl"><div>Lote mínimo<span>El lotaje sube de este tanto en este tanto</span></div><input id="r-paso" inputmode="decimal" autocomplete="off"></label>
-<p class="nt">Los cálculos no incluyen comisiones ni el spread. Si el precio salta tu stop, la pérdida puede ser mayor.</p></div>
+<label class="fl"><div>Meta de ganancia<span id="r-metat"></span></div><input id="r-meta" inputmode="decimal" autocomplete="off"><b class="u">%</b></label>
+<label class="fl"><div>Pérdida máxima en un día<span id="r-diat"></span></div><input id="r-dia" inputmode="decimal" autocomplete="off"><b class="u">%</b></label>
+<label class="fl"><div>Pérdida máxima total<span id="r-totalt"></span></div><input id="r-total" inputmode="decimal" autocomplete="off"><b class="u">%</b></label>
+<button id="r-sigue" class="opt sx pf"><div>El límite sube con tus ganancias<span>Sigue tu mejor cierre del día y se detiene en el tamaño de la cuenta</span></div></button>
+<label class="fl pf"><div>Consistencia<span>Tu mejor día no debe pasar de esto. Pon 0 si no aplica</span></div><input id="r-cons" inputmode="decimal" autocomplete="off"><b>%</b></label>
+<label class="fl pf"><div>Máximo de contratos<span>Pon 0 si no quieres límite</span></div><input id="r-tope" inputmode="decimal" autocomplete="off"></label>
+<label class="fl"><div><i id="r-lt"></i><span id="r-ltt"></span></div><input id="r-lote" inputmode="decimal" autocomplete="off"></label>
+<label class="fl"><div><i id="r-pt"></i><span id="r-ptt"></span></div><input id="r-paso" inputmode="decimal" autocomplete="off"></label>
+<p class="nt">Los cálculos no incluyen comisiones ni el spread. Si el precio salta tu stop, la pérdida puede ser mayor.</p><p class="nt pf">Las reglas de fondeo cambian. Compáralas con las de tu cuenta antes de confiarte. Los días se cuentan con la hora de tu teléfono.</p><button id="r-new" class="pf">Empezar otra cuenta de fondeo</button></div>
 </div></section>
 <section id="look" class="pn" aria-label="Ajustes" hidden>
 <div class="pt"><h2>Ajustes</h2><button id="lc" aria-label="Cerrar ajustes"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
