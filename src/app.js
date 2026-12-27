@@ -375,7 +375,7 @@ function hit(x, y, touch){
   if (isP(s)) for (const h of circles(s)) if (Math.abs(h.y-y) < m) return {d:s, h};
   for (let i = items.length-1; i >= 0; i--){
     const d = items[i]; if (!shown_(d)) continue; if (isP(d)){ // de varias líneas juntas, la más cercana al dedo
-      let best = null, far = m; for (const o of items) if (isP(o) && shown_(o)) for (const v of [o.a.p, o.s, o.g]) if (v){ const n = Math.abs(series.priceToCoordinate(v)-y); if (n < far){ far = n; best = o } } if (best) return {d:best}; continue } const a = px(d.a), b = d.b && px(d.b);
+      let best = null, far = m; for (const o of items) if (isP(o) && shown_(o)) for (const v of [o.a.p, o.s, o.g]) if (v){ const n = Math.abs(series.priceToCoordinate(v)-y)+(v === o.a.p ? 0 : 3); if (n < far){ far = n; best = o } } if (best) return {d:best}; continue } const a = px(d.a), b = d.b && px(d.b);
     if (d.type === 'hline'){ if (Math.abs(a.y-y) < m) return {d} }
     else if (d.type === 'text'){ const t = boxes.get(d.id); if (t && x > a.x-m/2 && x < a.x+t.w+m/2 && y > a.y-m/2 && y < a.y+t.h+m/2) return {d} }
     else if (d.type === 'line' || d.type === 'arrow'){
@@ -1496,11 +1496,12 @@ function circles(d){ // lo que se arrastra. Si queda fuera de la pantalla, esper
 function paintPos(d, P){
   d = eff(d); const on = d.id === sel || d.id === '_t', c = d.d > 0 ? BUY : SELL, C = on ? circles(d) : [];
   const row = (p, col, t, w, dash, k) => { const o = C.find(h => h.k === k), y = o ? o.y : series.priceToCoordinate(p); if (y === null) return; if (o?.off){ t += ' '+o.off; dash = [2,5] } g.strokeStyle = col; g.lineWidth = w; g.setLineDash(dash); g.beginPath(); g.moveTo(0,y); g.lineTo(P.w,y); g.stroke(); g.setLineDash([]); axis.push({y, p, c:col});
-    g.font = '600 13px Inter,system-ui,sans-serif'; const W = g.measureText(t).width, ty = y < 20 || o?.off === '↑' ? y+17 : y-6, x = pills.filter(q => q.p && Math.abs(q.y-ty) < 16).reduce((m,q) => Math.max(m, q.x+q.w+12), ty < 58 ? 56 : 8);
+    g.font = '600 13px Inter,system-ui,sans-serif'; const W = g.measureText(t).width, free = ty => pills.filter(q => q.p && Math.abs(q.y-ty) < 16).reduce((m,q) => Math.max(m, q.x+q.w+12), ty < 58 ? 56 : 8), dn = y < 20 || o?.off === '↑';
+    let ty = dn ? y+17 : y-6, x = free(ty); if (x+W > P.w){ const t2 = dn ? y-6 : y+17, x2 = free(t2); if (t2 > 12 && x2+W <= P.w){ ty = t2; x = x2 } } // si no cabe de un lado de la línea, va del otro
     g.lineJoin = 'round'; g.lineWidth = 4; g.strokeStyle = look.bg; g.strokeText(t, x, ty); g.fillStyle = col; g.fillText(t, x, ty); pills.push({id:d.id, x, y:ty, w:W, p:1}) };
   const lv = (k, col, n) => d[k] && row(d[k], col, `${n}, ${sgn(money2(gain(d, d[k])))} USD, ${points(d[k], d.a.p).toLocaleString('es-MX')} puntos`, on ? 2 : 1.2, on ? [] : [6,4], k);
-  lv('s', CSL, 'SL'); lv('g', CTP, 'TP');
   if (d.id !== '_t' || d.type === 'ord') row(d.a.p, c, `${mName(d)} ${nl(d)}`+(d.type === 'pos' ? `, ${sgn(money2(pnl(d)))} USD` : ''), on ? 2 : 1.2, [], 'p');
+  lv('s', CSL, 'SL'); lv('g', CTP, 'TP');
   if (on) for (const h of C){ g.beginPath(); g.arc(h.x, h.y, 8, 0, 7); g.fillStyle = look.bg; g.fill(); g.lineWidth = 3.5; g.strokeStyle = h.k === 's' ? CSL : h.k === 'g' ? CTP : c; g.stroke() }
 }
 function paintAxis(W, P){ g.font = '600 12px Inter,system-ui,sans-serif'; for (const a of axis){ if (a.y < 0 || a.y > P.h) continue; const x = P.w+2, w = W-P.w-4; g.fillStyle = look.bg; g.fillRect(x, a.y-10, w, 20); g.strokeStyle = a.c; g.lineWidth = 1.5; g.strokeRect(x, a.y-10, w, 20); g.fillStyle = a.c; g.fillText(money(a.p), x+5, a.y+4.5, w-8) } }
@@ -1525,11 +1526,13 @@ function kind(k, again){ const s = tk.s, G = tk.g; tk.k = k; tk.s = tk.g = 0;
   if (s) tk.s = usual(tkItem(), 's'); if (G) tk.g = usual(tkItem(), 'g'); dirty = true; sheetUi(); [...$('tk-k').children].find(b => b.dataset.k === k)?.scrollIntoView({inline:'center', block:'nearest'}) }
 function setLevel(d, k, v, old){ // cambia un nivel de la orden nueva o propone el cambio; si no se puede, regresa al anterior
   v = Math.max(0, money2(v || 0)); let e = '';
-  if (tk){ if (k === 'p' && v && bad(tkItem(), 'p', v)) tk.k = tk.k[0]+(tk.k[1] === 'l' ? 's' : 'l'); if (k === 'p' && v) for (const j of ['s','g']) if (tk[j]) tk[j] = money2(tk[j]+v-tk.p); if (k !== 'p' || v) tk[k] = v; if (k !== 'p' && tk.k !== 'mkt' && (e = bad(tkItem(), k, v))) tk[k] = old ?? 0 }
+  if (tk){ if (k === 'p' && v){ let f = 1; if (bad(tkItem(), 'p', v)){ tk.k = flipK[tk.k]; f = -1; showK() } for (const j of ['s','g']) if (tk[j]) tk[j] = money2(v+(tk[j]-tk.p)*f) } if (k !== 'p' || v) tk[k] = v; if (k !== 'p' && tk.k !== 'mkt' && (e = bad(tkItem(), k, v))) tk[k] = old ?? 0 }
   else { const E = eff(d); e = bad(E, k, v) || (k === 'p' && !v ? 'Escribe un precio' : ''); draftOf(d)[k] = e ? old ?? (k === 'p' ? d.a.p : d[k] || 0) : v; if (pend.p === d.a.p && pend.s === (d.s || 0) && pend.g === (d.g || 0)) pend = null }
   ui(); if (e) say(e);
 }
-const dragLevel = (m, v) => { const d = items.find(i => i.id === m.d0.id), T = m.d0.id === '_t' ? tk : d && draftOf(d); if (T){ T[m.h.k] = money2(v); if (m.h.k === 'p') for (const k of ['s','g']) T[k] = m.d0[k] ? money2(m.d0[k]+v-m.d0.a.p) : 0 } sheetUi() }; // SL y TP acompañan a la orden
+// al cruzar el precio cambia entre compra y venta: Limit es compra abajo y venta arriba; Stop, al revés. SL y TP se voltean con ella
+const flipK = {bl:'sl', sl:'bl', bs:'ss', ss:'bs'}, showK = () => [...$('tk-k').children].find(b => b.dataset.k === tk.k)?.scrollIntoView({inline:'center', block:'nearest'});
+const dragLevel = (m, v) => { const d = items.find(i => i.id === m.d0.id), T = m.d0.id === '_t' ? tk : d && draftOf(d); if (T){ T[m.h.k] = money2(v); if (m.h.k === 'p'){ let f = 1; if (T === tk){ const was = tk.k; tk.k = m.d0.k; if (bad(tkItem(), 'p', tk.p)){ tk.k = flipK[tk.k]; f = -1 } if (tk.k !== was) showK() } for (const k of ['s','g']) T[k] = m.d0[k] ? money2(T.p+(m.d0[k]-m.d0.a.p)*f) : 0 } } sheetUi() }; // SL y TP acompañan a la orden
 const was_ = m => m.h.k === 'p' ? m.d0.a.p : m.d0[m.h.k] || 0;
 function dropLevel(m, undo){ const d = m.d0.id === '_t' ? tk && tkItem() : items.find(i => i.id === m.d0.id); if (!d || !m.h?.k || !m.moved) return ui(); if (undo) return dragLevel(m, was_(m)); setLevel(d, m.h.k, tk ? tk[m.h.k] : draftOf(d)[m.h.k], was_(m)) }
 const toUnit = (d, k, v) => unit === 'p' ? money(v) : (n => (n < 0 ? k === 's' ? '+' : '-' : '')+(unit === 'k' ? Math.round(Math.abs(n)*100) : money(Math.abs(n)*d.q)))((v-d.a.p)*d.d*(k === 's' ? -1 : 1));
