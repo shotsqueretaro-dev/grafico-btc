@@ -1,11 +1,25 @@
-// Muestra avisos y pide la página siempre fresca al abrirla; no guarda copias.
-self.addEventListener('install', () => self.skipWaiting());
+// Muestra avisos y pide la página siempre fresca al abrirla; guarda la última copia para abrir sin señal.
+self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(fetch('./', {cache:'no-cache'}).then(async r => r.ok && (await caches.open('pagina')).put('./copia', r)).catch(() => {})) });
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('notificationclick', e => {
   e.notification.close();
   e.waitUntil(self.clients.matchAll({type:'window', includeUncontrolled:true}).then(c => c[0] ? c[0].focus() : self.clients.openWindow('./')));
 });
-self.addEventListener('fetch', e => { if (e.request.mode === 'navigate') e.respondWith(fetch(e.request.url, {cache:'no-cache', credentials:'same-origin'}).catch(() => fetch(e.request))) });
+const COPY = 'pagina', KEY = './copia';
+// Primero la red. Si falla o tarda más de 4 segundos, abre con la última copia que sí cargó
+self.addEventListener('fetch', e => {
+  if (e.request.mode !== 'navigate') return;
+  const root = new URL('./', self.location).pathname, main = [root, root+'index.html'].includes(new URL(e.request.url).pathname);
+  if (!main) return;
+  const net = fetch(e.request.url, {cache:'no-cache', credentials:'same-origin'}).then(async r => {
+    if (r.ok && !r.redirected && /html/.test(r.headers.get('content-type') || '')){ const k = r.clone(); try { await (await caches.open(COPY)).put(KEY, k) } catch {} }
+    return r });
+  const saved = () => caches.open(COPY).then(c => c.match(KEY)).catch(() => null), slow = new Promise(f => setTimeout(f, 4000));
+  e.waitUntil(net.catch(() => {}));
+  e.respondWith((async () => {
+    const r = await Promise.race([net.catch(() => null), slow]); if (r && r.status < 500) return r;
+    return await saved() || r || net })());
+});
 // Avisos que llegan con la app cerrada
 self.addEventListener('push', e => e.waitUntil((async () => {
   let m = {}; try { m = e.data.json() } catch {}
