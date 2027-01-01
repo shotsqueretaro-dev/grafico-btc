@@ -350,7 +350,8 @@ function paint(d, P){
   else if (d.type === 'zone'){
     const [x, x2] = sides(d, a, b), y = Math.min(a.y,b.y), w = x2-x, h = Math.abs(a.y-b.y);
     g.globalAlpha = .2; g.fillRect(x,y,w,h); g.globalAlpha = 1; g.lineWidth = on ? 2 : 1; g.strokeRect(x,y,w,h);
-    const l = Math.max(x,0), e = Math.min(x+w,P.w); lx = [l+7,(l+e)/2,e-7][col]; ly = [y+17,y+h/2+5,y+h-7][row];
+    const l = Math.max(x,0), e = Math.min(x+w,P.w); lx = [l+7,(l+e)/2,e-7][col]; ly = [y+17,y+h/2+(d.mid ? -7 : 5),y+h-7][row];
+    if (d.mid && e > l){ const c = d.mid === true ? d.color : d.mid, m = (a.y+b.y)/2; g.save(); g.strokeStyle = c === '#eef1f3' ? ink() : c; g.lineWidth = on ? 2.5 : 2; g.lineCap = 'round'; g.setLineDash([.1,6]); g.beginPath(); g.moveTo(l,m); g.lineTo(e,m); g.stroke(); g.restore() } // mitad, de puntos
   } else if (d.type === 'line'){
     const z = isRay(d) ? {x:d.ext === 1 ? Math.min(0, a.x) : Math.max(P.w, a.x), y:a.y} : b; g.beginPath(); g.moveTo(a.x,a.y); g.lineTo(z.x,z.y); g.stroke();
     if (isRay(d) && !on){ g.beginPath(); g.arc(a.x,a.y,3,0,7); g.fill() }
@@ -467,7 +468,7 @@ $('wrap').addEventListener('pointerdown', e => {
   if (tool){
     active = e.pointerId; const p = magnet(q, e.pointerType !== 'mouse', tool);
     if (draft){ draft.b = p; draft.second = true }
-    else { draft = {id:Date.now().toString(36)+Math.random().toString(36).slice(2,6), type:tool, color:tplNow?.color || color, name:tplNow?.name || '', ...(tplNow?.pos ? {pos:tplNow.pos} : !tplNow && tool === 'circle' ? {pos:1} : {}), ...(tplNow?.size ? {size:tplNow.size} : {}), ...(tplNow?.ext ? {ext:tplNow.ext} : {}), a:p}; if (!ONE[tool] && tool !== 'trade') draft.b = {...p} }
+    else { draft = {id:Date.now().toString(36)+Math.random().toString(36).slice(2,6), type:tool, color:tplNow?.color || color, name:tplNow?.name || '', ...(tplNow?.pos ? {pos:tplNow.pos} : !tplNow && tool === 'circle' ? {pos:1} : {}), ...(tplNow?.size ? {size:tplNow.size} : {}), ...(tplNow?.ext ? {ext:tplNow.ext} : {}), ...(tplNow?.mid ? {mid:tplNow.mid} : {}), a:p}; if (!ONE[tool] && tool !== 'trade') draft.b = {...p} }
     tap = q; dirty = true; return;
   }
   const h = grab(q.x,q.y,e.pointerType !== 'mouse');
@@ -533,8 +534,9 @@ $('edit').addEventListener('click', e => { if (boxMoved && e.detail){ boxMoved =
 $('edit').addEventListener('touchmove', e => { if (boxMv && e.cancelable) e.preventDefault() }, {passive:false}); // sin esto Chrome lo toma como desplazamiento y se come el siguiente toque
 $('mv').onkeydown = e => { const d = {ArrowLeft:[-20,0], ArrowRight:[20,0], ArrowUp:[0,-20], ArrowDown:[0,20]}[e.key]; if (!d) return; e.preventDefault(); boxAt[turn()] = {x:$('edit').offsetLeft+d[0], y:$('edit').offsetTop+d[1]}; placeBox(); boxAt[turn()] = {x:$('edit').offsetLeft, y:$('edit').offsetTop}; store.set('caja', boxAt) };
 let sub = '';
-function setSub(v){ sub = sub === v ? '' : v; for (const [k, e, b] of [['c','e1','ec'],['t','e2','et'],['x','e3','ex'],['r','e4','er'],['p','e5','ep']]){ $(e).hidden = sub !== k; $(b).setAttribute('aria-expanded', sub === k) } }
+function setSub(v){ sub = sub === v ? '' : v; for (const [k, e, b] of [['c','e1','ec'],['t','e2','et'],['x','e3','ex'],['r','e4','er'],['p','e5','ep'],['m','e6','em']]){ $(e).hidden = sub !== k; $(b).setAttribute('aria-expanded', sub === k) } }
 $('pos').innerHTML = Array.from({length:9}, (_, i) => `<button data-p="${i}" aria-label="${['Arriba','En medio','Abajo'][Math.floor(i/3)]} ${['izquierda','centro','derecha'][i%3]}"><i></i></button>`).join('');
+$('mzc').insertAdjacentHTML('afterbegin', COLORS.map((c,i) => `<button class="sw" data-c="${c}" aria-label="Color ${i+1} de la mitad" style="--c:${c}"><i></i></button>`).join(''));
 $('sws').innerHTML = COLORS.map((c,i) => `<button class="sw" data-c="${c}" aria-label="Color ${i+1}" style="--c:${c}"><i></i></button>`).join('');
 const tools = [...document.querySelectorAll('[data-tool]')];
 tools.forEach(b => b.onclick = () => setTool(b.dataset.tool));
@@ -548,6 +550,8 @@ function ui(){
     for (const s of $('sws').children) s.setAttribute('aria-pressed', s.dataset.c === d.color);
     $('ec').style.setProperty('--c', d.color); $('cx').value = d.color; $('del').disabled = !!d.lock;
     $('ex').hidden = d.type !== 'zone' && d.type !== 'line'; if ($('ex').hidden && sub === 'x') setSub('x');
+    $('em').hidden = d.type !== 'zone'; if ($('em').hidden && sub === 'm') setSub('m'); $('edit').classList.toggle('wide', d.type === 'zone');
+    const mc = d.mid === true ? d.color : d.mid || ''; $('mz').setAttribute('aria-pressed', !!d.mid); $('mzx').value = mc || d.color; for (const b of $('mzc').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.c === mc);
     for (const b of $('e3').children) b.setAttribute('aria-pressed', !!(d.ext & +b.dataset.x));
     const bell = alerts && !d.mute; $('eb2').hidden = !RINGS[d.type]; $('ebp').style.display = bell ? 'none' : ''; $('eb2').title = bell ? 'Quitar aviso' : 'Avisar cuando el precio llegue'; $('eb2').setAttribute('aria-label', $('eb2').title);
     $('ekp').setAttribute('d', d.lock ? 'M8 11V8a4 4 0 0 1 8 0v3' : 'M8 11V8a4 4 0 0 1 7.5-2'); $('ek').setAttribute('aria-pressed', !!d.lock); $('ek').title = d.lock ? 'Desbloquear' : 'Bloquear'; $('ek').setAttribute('aria-label', $('ek').title);
@@ -638,7 +642,8 @@ function change(f){ const d = items.find(i => i.id === sel); if (!d) return; com
 const paintIt = c => { change(d => d.color = c); color = c; store.set('color', c) };
 $('sws').onclick = e => { const b = e.target.closest('button'); if (b) paintIt(b.dataset.c) };
 $('cx').onchange = e => paintIt(e.target.value);
-$('ec').onclick = () => setSub('c'); $('et').onclick = () => setSub('t'); $('ex').onclick = () => setSub('x');
+$('ec').onclick = () => setSub('c'); $('et').onclick = () => setSub('t'); $('ex').onclick = () => setSub('x'); $('em').onclick = () => setSub('m');
+$('mz').onclick = () => change(d => { if (d.mid) delete d.mid; else d.mid = true }); $('mzc').onclick = e => { const b = e.target.closest('button'); if (b) change(d => d.mid = b.dataset.c) }; $('mzx').onchange = e => { const v = e.target.value; change(d => d.mid = v) };
 $('e3').onclick = e => { const b = e.target.closest('button'); if (b) change(d => { if (d.type === 'line'){ const x = +b.dataset.x; if (d.ext === x) delete d.ext; else { d.ext = x; store.set('rayo', x); aim(d) } return } const v = (d.ext || 0)^+b.dataset.x; if (v) d.ext = v; else delete d.ext }) };
 $('pos').onclick = e => { const b = e.target.closest('button'); if (b) change(d => { if (+b.dataset.p) d.pos = +b.dataset.p; else delete d.pos }) };
 $('size').onclick = e => { const b = e.target.closest('button'); if (b) change(d => { if (+b.dataset.s) d.size = +b.dataset.s; else delete d.size }) };
@@ -650,7 +655,7 @@ $('eb2').onclick = async () => {
 };
 $('es').onclick = () => {
   const d = items.find(i => i.id === sel); if (!d) return; const name = d.name || '', old = tpls.find(t => t.type === d.type && t.name === name);
-  const t = {id:old?.id || 't_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6), type:d.type, color:d.color, name, ...(d.pos ? {pos:d.pos} : {}), ...(d.size ? {size:d.size} : {}), ...(d.ext ? {ext:d.ext} : {})};
+  const t = {id:old?.id || 't_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6), type:d.type, color:d.color, name, ...(d.pos ? {pos:d.pos} : {}), ...(d.size ? {size:d.size} : {}), ...(d.ext ? {ext:d.ext} : {}), ...(d.mid ? {mid:d.mid} : {})};
   if (old) tpls[tpls.indexOf(old)] = t; else tpls.push(t); saveTpls(); say('Plantilla '+(old ? 'actualizada' : 'guardada')+'. Está en Dibujos, Mis plantillas');
 };
 function saveTpls(){ store.set('tpls', tpls); if (track()) later(); ui() }
@@ -691,7 +696,7 @@ function cleanItem(d){
   if (isP(d)){ const n = v => Number.isFinite(+v) && +v > 0 ? +v : 0; if (!/^[a-z0-9]{1,30}$/.test(d.id) || !okPt(d.a) || !n(d.a.p) || !n(d.q) || !n(d.l) || !n(d.t)) return null;
     const o = d.type === 'ord'; if (o && !['bl','sl','bs','ss'].includes(d.k)) return null;
     return {id:d.id, type:d.type, ...(o ? {k:d.k, ...(n(d.exp) ? {exp:n(d.exp)} : {})} : {}), ...(typeof d.cm === 'string' && d.cm ? {cm:d.cm.slice(0,31)} : {}), color:d.color, name:'', a:{t:d.a.t,p:d.a.p}, d:d.d === -1 ? -1 : 1, q:n(d.q), l:n(d.l), t:n(d.t), v:n(d.v) || n(d.t), ...(n(d.s) ? {s:n(d.s)} : {}), ...(n(d.g) ? {g:n(d.g)} : {})} }
-  const base = {id:d.id, type:d.type, color:d.color, name:String(d.name || '').slice(0, d.type === 'text' ? 300 : 40), ...(Number.isInteger(d.pos) && d.pos > 0 && d.pos < 9 ? {pos:d.pos} : {}), ...(d.type === 'text' && [1,2].includes(d.size) ? {size:d.size} : {}), ...(d.type === 'zone' && [1,2,3].includes(d.ext) || d.type === 'line' && [1,2].includes(d.ext) || d.type === 'trade' && d.ext === 2 ? {ext:d.ext} : {})};
+  const base = {id:d.id, type:d.type, color:d.color, name:String(d.name || '').slice(0, d.type === 'text' ? 300 : 40), ...(Number.isInteger(d.pos) && d.pos > 0 && d.pos < 9 ? {pos:d.pos} : {}), ...(d.type === 'text' && [1,2].includes(d.size) ? {size:d.size} : {}), ...(d.type === 'zone' && [1,2,3].includes(d.ext) || d.type === 'line' && [1,2].includes(d.ext) || d.type === 'trade' && d.ext === 2 ? {ext:d.ext} : {}), ...(d.type === 'zone' && (d.mid === true || hex.test(d.mid)) ? {mid:d.mid} : {})};
   if (d.id.startsWith('t_')) return base; // plantilla: solo estilo
   if (!okPt(d.a) || !ONE[d.type] && !okPt(d.b)) return null;
   if (d.type === 'trade' && !((d.s-d.a.p)*(d.b.p-d.a.p) < 0)) return null;
@@ -778,7 +783,8 @@ function prop(c = acc){ // saldo mínimo permitido: sube con el mejor cierre de 
   return {floor, room, dead, net, dia, meta, td, best, left:Math.max(0, Math.min(room, dia ? dia+td : Infinity))};
 }
 const PLAZOS = [[30,'30 días'],[14,'2 semanas'],[7,'1 semana'],null,[21,'3 semanas']];
-function workDays(end){ let n = 0; const d = new Date(); d.setHours(12,0,0,0); for (; d.getTime() < end; d.setDate(d.getDate()+1)) if (d.getDay()%6) n++; return n }
+function workDays(end){ // de hoy al día antes de que termine, sin importar la hora a la que empezó; el último día todavía cuenta como uno
+  let n = 0; const d = new Date(), e = new Date(end), on = end > Date.now(); d.setHours(12,0,0,0); e.setHours(12,0,0,0); for (; d < e; d.setDate(d.getDate()+1)) if (d.getDay()%6) n++; return n || (on && +d === +e && d.getDay()%6 ? 1 : 0) }
 function goal(i, c = acc){ // cuánto falta y a qué ritmo, según el plazo elegido
   const z = PLAZOS[i]; if (!z || !c.f || !c.meta || c.fond) return null; const p = prop(c), rest = p.meta-p.net; if (p.dead || rest <= .005) return null;
   const w = c.auto ? PCT[i] : c.niveles[i], days = workDays((i === c.nivel && c.ini ? c.ini : Date.now())+z[0]*864e5), risk = p.room*w/100;
@@ -1472,7 +1478,7 @@ function wallet(){ const L = openPos(), p = now_(), bal = book.demo ? total('d')
 let barOn = store.get('operar', true) !== false, lotes = +store.get('lotes', 0) || 0, okAt = 0, scanning = false, lastBid = 0; const closingPos = new Set(), axis = [];
 const fixL = v => v.toFixed(Math.max(2, (String(acc.paso).split('.')[1] || '').length));
 function lot(v){ const st = acc.paso; lotes = Math.min(100, Math.max(st, Math.round((v || st)/st)*st)); lotes = Math.round(lotes*1e6)/1e6; $('ob-l').value = fixL(lotes); store.set('lotes', lotes); dirty = true; if (tk) sheetUi() }
-function barDemo(){ const on = isD(); $('obt').hidden = $('tkb').hidden = $('mtb').hidden = !on; if (!on){ tk = null; desk(false) } $('obt').setAttribute('aria-pressed', barOn); $('obt').title = barOn ? 'Ocultar SELL y BUY' : 'Mostrar SELL y BUY'; $('obt').setAttribute('aria-label', $('obt').title); document.body.classList.toggle('bar', on && barOn); if (on && document.activeElement !== $('ob-l')) lot(lotes); dirty = true; sheetUi() }
+function barDemo(){ const on = isD(); $('obt').hidden = $('tkb').hidden = $('mtb').hidden = !on; if (!on){ tk = null; desk(false) } $('obt').setAttribute('aria-pressed', barOn); $('obt').title = barOn ? 'Ocultar SELL y BUY' : 'Mostrar SELL y BUY'; $('obt').setAttribute('aria-label', $('obt').title); document.body.classList.toggle('bar', on && barOn); if (on && document.activeElement !== $('ob-l')) lot(lotes); if (on && bars.length){ $('ob-sp').textContent = money(now_()); $('ob-bp').textContent = money(buyAt()) } dirty = true; sheetUi() }
 $('obt').onclick = () => { barOn = !barOn; store.set('operar', barOn); barDemo() };
 $('ob-m').onclick = () => lot(lotes-acc.paso); $('ob-p').onclick = () => lot(lotes+acc.paso);
 $('ob-l').onchange = e => lot(num(e.target.value)); $('ob-l').onfocus = e => e.target.select(); $('ob-l').onkeydown = e => { if (e.key === 'Enter') e.target.blur() };
