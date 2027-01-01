@@ -290,6 +290,8 @@ function render(){
   if (axis.length) paintAxis(W, P);
 }
 // Lados de una zona en pantalla. ext: 1 izquierda, 2 derecha, 3 los dos
+// línea de un punto: sale de donde tocas y sigue pareja hacia un lado (ext 1 izquierda, 2 derecha). Sin ext es una línea normal de dos puntos
+const isRay = d => d?.type === 'line' && !!d.ext, aim = d => { const c = px(d.a); d.b = {t:pt(c.x+(d.ext === 1 ? -90 : 90), c.y).t, p:d.a.p} };
 const sides = (d, a, b) => [d.ext & 1 ? -1e4 : Math.min(a.x,b.x), d.ext & 2 ? 1e5 : Math.max(a.x,b.x)];
 // Cuadro de texto: respeta los renglones escritos y corta los largos
 const SIZES = [15,12,22], boxes = new Map();
@@ -350,8 +352,9 @@ function paint(d, P){
     g.globalAlpha = .2; g.fillRect(x,y,w,h); g.globalAlpha = 1; g.lineWidth = on ? 2 : 1; g.strokeRect(x,y,w,h);
     const l = Math.max(x,0), e = Math.min(x+w,P.w); lx = [l+7,(l+e)/2,e-7][col]; ly = [y+17,y+h/2+5,y+h-7][row];
   } else if (d.type === 'line'){
-    g.beginPath(); g.moveTo(a.x,a.y); g.lineTo(b.x,b.y); g.stroke();
-    const [m,n] = a.x < b.x ? [a,b] : [b,a], l = Math.max(m.x,0), e = Math.min(n.x,P.w); lx = [l+7,(l+e)/2,e-7][col]; ly = m.y+(n.y-m.y)*(lx-m.x)/(n.x-m.x || 1)+(row === 2 ? 20 : -9);
+    const z = isRay(d) ? {x:d.ext === 1 ? Math.min(0, a.x) : Math.max(P.w, a.x), y:a.y} : b; g.beginPath(); g.moveTo(a.x,a.y); g.lineTo(z.x,z.y); g.stroke();
+    if (isRay(d) && !on){ g.beginPath(); g.arc(a.x,a.y,3,0,7); g.fill() }
+    const [m,n] = a.x < z.x ? [a,z] : [z,a], l = Math.max(m.x,0), e = Math.min(n.x,P.w); lx = [l+7,(l+e)/2,e-7][col]; ly = m.y+(n.y-m.y)*(lx-m.x)/(n.x-m.x || 1)+(row === 2 ? 20 : -9);
   } else {
     g.beginPath(); g.moveTo(0,a.y); g.lineTo(P.w,a.y); g.stroke();
     const t = money(d.a.p); const w = g.measureText(t).width; g.fillText(t, P.w-w-8, a.y-6); lx = [8,P.w/2,row === 2 ? P.w-8 : P.w-w-20][col]; ly = row === 2 ? a.y+17 : a.y-6;
@@ -364,7 +367,7 @@ function handles(d){
   if (isP(d)) return circles(d);
   if (ONE[d.type] || d.lock || d.fin) return [];
   if (d.type === 'trade'){ const a = px(d.a), b = px(d.b); return [{x:a.x,y:a.y,k:'e'},{x:a.x,y:series.priceToCoordinate(d.s),k:'s'},{x:a.x,y:b.y,k:'t'}, ...(d.ext ? [] : [{x:b.x,y:a.y,k:'w'}])] }
-  const a = px(d.a), b = px(d.b), H = [{...a,tx:'a',py:'a'},{...b,tx:'b',py:'b'}];
+  const a = px(d.a), b = px(d.b), H = [{...a,tx:'a',py:'a'},...(isRay(d) ? [] : [{...b,tx:'b',py:'b'}])];
   if (d.type === 'zone' || d.type === 'circle') H.push({x:a.x,y:b.y,tx:'a',py:'b'},{x:b.x,y:a.y,tx:'b',py:'a'});
   return H;
 }
@@ -379,7 +382,7 @@ function hit(x, y, touch){
     if (d.type === 'hline'){ if (Math.abs(a.y-y) < m) return {d} }
     else if (d.type === 'text'){ const t = boxes.get(d.id); if (t && x > a.x-m/2 && x < a.x+t.w+m/2 && y > a.y-m/2 && y < a.y+t.h+m/2) return {d} }
     else if (d.type === 'line' || d.type === 'arrow'){
-      const dx = b.x-a.x, dy = b.y-a.y, u = Math.max(0,Math.min(1,((x-a.x)*dx+(y-a.y)*dy)/(dx*dx+dy*dy || 1)));
+      const ray = isRay(d), dx = ray ? (d.ext === 1 ? -1e5 : 1e5) : b.x-a.x, dy = ray ? 0 : b.y-a.y, u = Math.max(0,Math.min(1,((x-a.x)*dx+(y-a.y)*dy)/(dx*dx+dy*dy || 1)));
       if (Math.hypot(a.x+u*dx-x, a.y+u*dy-y) < m) return {d};
     } else {
       const [l, r] = sides(d, a, b), ys = [a.y, b.y, ...(d.type === 'trade' ? [series.priceToCoordinate(d.s)] : [])], t = Math.min(...ys), e = Math.max(...ys);
@@ -448,10 +451,10 @@ async function setAlerts(on){
 }
 
 function setTool(t, tpl = null){ tplNow = tpl; snapped = null; if (t){ panel(false); lookPanel(false) } tool = t; draft = null; if (t){ sel = null; if (hidden) hidden = false } freeze(!!t); $('wrap').classList.toggle('draw', !!t); $('wrap').classList.remove('hit'); ui();
-  if (t) say(t === 'trade' ? 'Toca el precio donde vas a entrar' : t === 'text' ? 'Toca dónde quieres el texto' : t === 'arrow' ? 'Arrastra de donde empieza a donde apunta' : t === 'circle' ? 'Arrastra para hacer el círculo del tamaño que quieras' : t === 'hline' ? 'Toca el precio donde quieres la línea' : t === 'zone' ? 'Arrastra de una esquina a la otra' : 'Arrastra del inicio al final de la línea') }
+  if (t) say(t === 'trade' ? 'Toca el precio donde vas a entrar' : t === 'text' ? 'Toca dónde quieres el texto' : t === 'arrow' ? 'Arrastra de donde empieza a donde apunta' : t === 'circle' ? 'Arrastra para hacer el círculo del tamaño que quieras' : t === 'hline' ? 'Toca el precio donde quieres la línea' : t === 'zone' ? 'Arrastra de una esquina a la otra' : 'Toca un punto y elige hacia qué lado sigue. Si la quieres inclinada, arrastra') }
 const pos = e => { const r = $('wrap').getBoundingClientRect(); return {x:e.clientX-r.left, y:e.clientY-r.top} };
 const inPlot = q => { const P = plot(); return q.x >= 0 && q.y >= 0 && q.x < P.w && q.y < P.h };
-function finish(){ const d = draft; if (d.type === 'text' && !d.name) d.name = 'Texto'; if (d.type === 'trade') newTrade(d); setTool(''); $('msg').hidden = true; commit(copy(items)); items.push(d); sel = d.id; save();
+function finish(){ const d = draft; if (d.type === 'text' && !d.name) d.name = 'Texto'; if (d.type === 'trade') newTrade(d); setTool(''); $('msg').hidden = true; commit(copy(items)); items.push(d); sel = d.id; save(); if (isRay(d)){ store.set('rayo', d.ext); if (sub !== 'x') setSub('x') }
   if (d.type === 'text' && d.name === 'Texto'){ if (sub !== 't') setSub('t'); setTimeout(() => { if (sel === d.id){ $('name').focus(); $('name').select() } }, 60) } }
 
 let tap = null, active = null;
@@ -475,15 +478,17 @@ addEventListener('pointermove', e => {
   if (!bars.length) return; const q = pos(e);
   if (active === e.pointerId || draft && active === null){
     const touch = e.pointerType !== 'mouse';
-    if (draft){ const p = magnet(q, touch, draft.type); if (draft.b) draft.b = p; else draft.a = p; dirty = true; return }
+    if (draft){ const p = magnet(q, touch, draft.type); if (draft.b) draft.b = p; else draft.a = p;
+      if (draft.type === 'line' && tap){ const dx = q.x-tap.x, dy = Math.abs(q.y-tap.y); delete draft.ext; if (Math.hypot(dx, dy) > 6 && dy <= Math.max(10, Math.abs(dx)*.05)){ draft.ext = dx < 0 ? 1 : 2; aim(draft) } } // pareja hacia un lado; inclinada, es línea de dos puntos
+      dirty = true; return }
     if (drag){
       if (!drag.moved && Math.hypot(q.x-drag.q.x,q.y-drag.q.y) < 4) return; drag.moved = true;
       if (isP(drag.d0)){ dragLevel(drag, pt(q.x, q.y).p); dirty = true; return }
       const d = items.find(i => i.id === drag.d0.id), o = drag.d0;
       if (drag.h?.k) moveTrade(d, o, drag.h.k, drag.h.k === 'w' ? pt(q.x, q.y) : magnet(q, touch, d.type));
-      else if (drag.h){ const p = magnet(q, touch, d.type); d[drag.h.tx].t = p.t; d[drag.h.py].p = p.p }
+      else if (drag.h){ const p = magnet(q, touch, d.type); d[drag.h.tx].t = p.t; d[drag.h.py].p = p.p; if (isRay(d)) aim(d) }
       else if (d.type === 'hline'){ const p = magnet(q, touch), c = px(o.a); d.a = snapped ? p : pt(c.x, c.y+q.y-drag.q.y) }
-      else for (const k of ['a','b']) if (o[k]){ const c = px(o[k]); d[k] = pt(c.x+q.x-drag.q.x, c.y+q.y-drag.q.y); if (k === 'b' && o.s) d.s = series.coordinateToPrice(series.priceToCoordinate(o.s)+q.y-drag.q.y) }
+      else for (const k of ['a','b']) if (o[k]){ const c = px(o[k]); d[k] = pt(c.x+q.x-drag.q.x, c.y+q.y-drag.q.y); if (k === 'b' && isRay(d)) d.b.p = d.a.p; if (k === 'b' && o.s) d.s = series.coordinateToPrice(series.priceToCoordinate(o.s)+q.y-drag.q.y) }
       dirty = true; return;
     }
   }
@@ -498,7 +503,8 @@ function up(e){
     if (e.type === 'pointercancel'){ if (drag){ const m = drag; if (!isP(m.d0)) items = m.before; drag = null; if (isP(m.d0)) dropLevel(m, true); freeze(false) } draft = null; dirty = true; return }
     if (draft){
       const far = Math.hypot(q.x-tap.x,q.y-tap.y) > 6;
-      if (ONE[draft.type] || draft.type === 'trade' || far || draft.second){ delete draft.second; finish() } else say('Ahora marca el segundo punto');
+      if (draft.type === 'line'){ if (!far) draft.ext = tplNow?.ext || (store.get('rayo') === 1 ? 1 : 2); if (draft.ext) aim(draft) }
+      if (ONE[draft.type] || draft.type === 'line' || draft.type === 'trade' || far || draft.second){ delete draft.second; finish() } else say('Ahora marca el segundo punto');
     } else if (drag){ freeze(false); const m = drag; drag = null; if (isP(m.d0)) dropLevel(m); else if (m.moved) commit(m.before); else { ui(); tapPill(q) } }
   } else if (tap && !tool && e.type === 'pointerup' && Math.hypot(q.x-tap.x,q.y-tap.y) < 6){ const w = pillAt(tap); sel = w && !(tap.id && isP(items.find(i => i.id === w))) ? w : tap.id; ui(); tapPill(q) }
   tap = null;
@@ -541,7 +547,7 @@ function ui(){
   if (d){ if (document.activeElement !== $('name') || $('name').dataset.id !== d.id) $('name').value = d.name; $('name').dataset.id = d.id;
     for (const s of $('sws').children) s.setAttribute('aria-pressed', s.dataset.c === d.color);
     $('ec').style.setProperty('--c', d.color); $('cx').value = d.color; $('del').disabled = !!d.lock;
-    $('ex').hidden = d.type !== 'zone'; if (d.type !== 'zone' && sub === 'x') setSub('x');
+    $('ex').hidden = d.type !== 'zone' && d.type !== 'line'; if ($('ex').hidden && sub === 'x') setSub('x');
     for (const b of $('e3').children) b.setAttribute('aria-pressed', !!(d.ext & +b.dataset.x));
     const bell = alerts && !d.mute; $('eb2').hidden = !RINGS[d.type]; $('ebp').style.display = bell ? 'none' : ''; $('eb2').title = bell ? 'Quitar aviso' : 'Avisar cuando el precio llegue'; $('eb2').setAttribute('aria-label', $('eb2').title);
     $('ekp').setAttribute('d', d.lock ? 'M8 11V8a4 4 0 0 1 8 0v3' : 'M8 11V8a4 4 0 0 1 7.5-2'); $('ek').setAttribute('aria-pressed', !!d.lock); $('ek').title = d.lock ? 'Desbloquear' : 'Bloquear'; $('ek').setAttribute('aria-label', $('ek').title);
@@ -633,7 +639,7 @@ const paintIt = c => { change(d => d.color = c); color = c; store.set('color', c
 $('sws').onclick = e => { const b = e.target.closest('button'); if (b) paintIt(b.dataset.c) };
 $('cx').onchange = e => paintIt(e.target.value);
 $('ec').onclick = () => setSub('c'); $('et').onclick = () => setSub('t'); $('ex').onclick = () => setSub('x');
-$('e3').onclick = e => { const b = e.target.closest('button'); if (b) change(d => { const v = (d.ext || 0)^+b.dataset.x; if (v) d.ext = v; else delete d.ext }) };
+$('e3').onclick = e => { const b = e.target.closest('button'); if (b) change(d => { if (d.type === 'line'){ const x = +b.dataset.x; if (d.ext === x) delete d.ext; else { d.ext = x; store.set('rayo', x); aim(d) } return } const v = (d.ext || 0)^+b.dataset.x; if (v) d.ext = v; else delete d.ext }) };
 $('pos').onclick = e => { const b = e.target.closest('button'); if (b) change(d => { if (+b.dataset.p) d.pos = +b.dataset.p; else delete d.pos }) };
 $('size').onclick = e => { const b = e.target.closest('button'); if (b) change(d => { if (+b.dataset.s) d.size = +b.dataset.s; else delete d.size }) };
 $('ek').onclick = () => { change(d => { if (d.lock) delete d.lock; else d.lock = true }); say(items.find(i => i.id === sel)?.lock ? 'Bloqueado: no se mueve ni se borra' : 'Desbloqueado') };
@@ -685,7 +691,7 @@ function cleanItem(d){
   if (isP(d)){ const n = v => Number.isFinite(+v) && +v > 0 ? +v : 0; if (!/^[a-z0-9]{1,30}$/.test(d.id) || !okPt(d.a) || !n(d.a.p) || !n(d.q) || !n(d.l) || !n(d.t)) return null;
     const o = d.type === 'ord'; if (o && !['bl','sl','bs','ss'].includes(d.k)) return null;
     return {id:d.id, type:d.type, ...(o ? {k:d.k, ...(n(d.exp) ? {exp:n(d.exp)} : {})} : {}), ...(typeof d.cm === 'string' && d.cm ? {cm:d.cm.slice(0,31)} : {}), color:d.color, name:'', a:{t:d.a.t,p:d.a.p}, d:d.d === -1 ? -1 : 1, q:n(d.q), l:n(d.l), t:n(d.t), v:n(d.v) || n(d.t), ...(n(d.s) ? {s:n(d.s)} : {}), ...(n(d.g) ? {g:n(d.g)} : {})} }
-  const base = {id:d.id, type:d.type, color:d.color, name:String(d.name || '').slice(0, d.type === 'text' ? 300 : 40), ...(Number.isInteger(d.pos) && d.pos > 0 && d.pos < 9 ? {pos:d.pos} : {}), ...(d.type === 'text' && [1,2].includes(d.size) ? {size:d.size} : {}), ...(d.type === 'zone' && [1,2,3].includes(d.ext) || d.type === 'trade' && d.ext === 2 ? {ext:d.ext} : {})};
+  const base = {id:d.id, type:d.type, color:d.color, name:String(d.name || '').slice(0, d.type === 'text' ? 300 : 40), ...(Number.isInteger(d.pos) && d.pos > 0 && d.pos < 9 ? {pos:d.pos} : {}), ...(d.type === 'text' && [1,2].includes(d.size) ? {size:d.size} : {}), ...(d.type === 'zone' && [1,2,3].includes(d.ext) || d.type === 'line' && [1,2].includes(d.ext) || d.type === 'trade' && d.ext === 2 ? {ext:d.ext} : {})};
   if (d.id.startsWith('t_')) return base; // plantilla: solo estilo
   if (!okPt(d.a) || !ONE[d.type] && !okPt(d.b)) return null;
   if (d.type === 'trade' && !((d.s-d.a.p)*(d.b.p-d.a.p) < 0)) return null;
