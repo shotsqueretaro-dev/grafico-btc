@@ -29,7 +29,7 @@ h1{font-size:13px;line-height:1.3;font-weight:500;color:var(--dim)}
 #price{grid-row:2;grid-column:1/-1;justify-self:start;font-size:28px;font-weight:680;line-height:1.15;letter-spacing:-.02em}
 #chg{grid-row:1;grid-column:2;font-size:13px;font-weight:600;white-space:nowrap}
 .lv{grid-row:1;grid-column:3;white-space:nowrap;justify-self:end;display:flex;align-items:center;gap:8px;color:var(--dim);font-size:13px}
-#left:not(:empty)::before{content:'Vela cierra en '}
+#left:not(:empty)::before{content:'Vela cierra en '}.lv:has(#st:not(.ok)) #left::before{content:none}
 #st::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#f0574b;margin-right:6px}
 #st.ok{font-size:0}#st.ok::before{background:#2fb59a;margin:0}#st.mid::before{background:#d9a62b}
 #tfs{display:flex;padding:2px 8px 6px;overflow-x:auto;scrollbar-width:none}

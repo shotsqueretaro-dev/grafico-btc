@@ -94,7 +94,7 @@ async function open(next){
   status('mid','Cargando');
   try {
     const a = await klines(PAGE); if (me !== run) return;
-    bars = a; series.setData(bars.map(view)); series.priceScale().applyOptions({autoScale:true});
+    bars = a; series.setData(bars.map(view)); tickLeft(); series.priceScale().applyOptions({autoScale:true});
     ts.setVisibleLogicalRange({from:bars.length-Math.min(130, Math.max(50, $('wrap').clientWidth/8)), to:bars.length+10});
     header(); connect(me);
   } catch { if (me === run){ status('','Sin conexión, reintentando'); setTimeout(() => me === run && open(tf), 5000) } }
@@ -153,12 +153,14 @@ function header(){
   $('price').textContent = money(l.close); document.title = money(l.close)+' BTC';
   if (open24){ const p = (l.close/open24-1)*100; $('chg').textContent = (p >= 0 ? '+' : '')+p.toFixed(2)+'%'; $('chg').append(el('span', {textContent:' en 24 h'})); $('chg').style.color = p >= 0 ? 'var(--up)' : 'var(--down)' }
 }
+let leftNow = ''; // lo que falta para la vela siguiente, corto, para la etiqueta del precio
 function closeAt(){ const t = bars[bars.length-1].t; if (tf[0] !== '1M') return t+tf[2]; const d = new Date(t*1000); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth()+1, 1)/1000 }
-setInterval(() => {
-  if (!bars.length) return void ($('left').textContent = '');
+function tickLeft(){
+  if (!bars.length) return void ($('left').textContent = leftNow = '');
   let s = Math.max(0, Math.round(closeAt()-Date.now()/1000)); const d = Math.floor(s/86400), p = n => String(n).padStart(2,'0'); s %= 86400;
-  $('left').textContent = (d ? d+' d ' : '')+(d || s >= 3600 ? p(Math.floor(s/3600))+':' : '')+p(Math.floor(s/60)%60)+':'+p(s%60);
-}, 1000);
+  $('left').textContent = leftNow = d ? d+'d '+p(Math.floor(s/3600))+'h' : (s >= 3600 ? p(Math.floor(s/3600))+':' : '')+p(Math.floor(s/60)%60)+':'+p(s%60);
+}
+setInterval(tickLeft, 1000);
 
 /* ---------- Bolsa de Nueva York: 9:30 a 16:00 hora de Nueva York ---------- */
 //NY>
@@ -272,7 +274,7 @@ let sig = '';
 function frame(){ requestAnimationFrame(frame); render() }
 function render(){
   const W = $('wrap').clientWidth, H = $('wrap').clientHeight, s = bars.length ? scale() : null, r = devicePixelRatio || 1;
-  const k = [W,H,r,bars.length,tf[0],s?.x0,s?.w,s && series.coordinateToPrice(0),s && series.coordinateToPrice(H)].join();
+  const k = [W,H,r,bars.length,tf[0],s?.x0,s?.w,s && series.coordinateToPrice(0),s && series.coordinateToPrice(H),leftNow,bars.at(-1)?.close].join();
   if (k === sig && !dirty) return; sig = k; dirty = false;
   if (cv.width !== Math.round(W*r) || cv.height !== Math.round(H*r)){ cv.width = Math.round(W*r); cv.height = Math.round(H*r); cv.style.width = W+'px'; cv.style.height = H+'px' }
   g.setTransform(r,0,0,r,0,0); g.clearRect(0,0,W,H);
@@ -287,7 +289,14 @@ function render(){
     const x = Math.max(6, Math.min(c.x-w/2, P.w-w-6)), y = c.y < 60 ? c.y+34 : c.y-26; g.fillStyle = ink(); g.fillRect(x-6,y-14,w+12,20); g.fillStyle = look.bg; g.fillText(t,x,y);
   }
   g.restore();
-  if (axis.length) paintAxis(W, P);
+  paintNow(W, P); if (axis.length) paintAxis(W, P);
+}
+// Etiqueta del precio actual con el tiempo que le queda a la vela. El tiempo va abajo; si ahí no cabe o lo tapa una orden, arriba
+function paintNow(W, P){
+  const l = bars.at(-1), y = l && leftNow ? series.priceToCoordinate(l.close) : null; if (y === null || y < 0 || y > P.h) return;
+  const free = up => (up ? y-26 > 0 : y+26 < P.h) && !axis.some(a => a.y+10 > (up ? y-25 : y+9) && a.y-10 < (up ? y-9 : y+25)), up = !free(false) && free(true);
+  const c = l.close >= l.open ? look.up : look.down, [r, n, b] = rgb(c), x = P.w+10, w = W-x-3; g.save(); g.fillStyle = c; g.beginPath(); g.roundRect(P.w, up ? y-26 : y-10, W-P.w-3, 36, 2); g.fill();
+  g.fillStyle = .199*r+.687*n+.114*b > 160 ? '#000' : '#fff'; g.font = '500 12px Inter,system-ui,sans-serif'; g.fillText(money(l.close), x, y+4.5, w); g.fillText(leftNow, x, up ? y-11.5 : y+20.5, w); g.restore();
 }
 // Lados de una zona en pantalla. ext: 1 izquierda, 2 derecha, 3 los dos
 // línea de un punto: sale de donde tocas y sigue pareja hacia un lado (ext 1 izquierda, 2 derecha). Sin ext es una línea normal de dos puntos
